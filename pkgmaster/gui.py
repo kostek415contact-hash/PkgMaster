@@ -1,14 +1,16 @@
-import os, sys
+import os, subprocess, sys
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtGui import QIcon
-from PyQt6.QtCore import QSettings, Qt, QThread, pyqtSignal
+from PyQt6.QtCore import QTimer, QSettings, Qt, QThread, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
     QListWidgetItem, QMenu, QScrollArea, QMessageBox, QFileDialog, QTabWidget, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 from .catalog import export_script
 from .download import Download
 from .i18n import tr
-from . import cache, desktop, icons, theme
+from . import __version__, cache, desktop, icons, theme
+from .wizard import Wizard
+from .scanner import run
 from .history import duplicates
 from .history_view import History
 from .maintenance_view import Maintenance
@@ -228,9 +230,25 @@ def main():
     sets.task.connect(task)
     window.scan.done.connect(lambda *_: sets.refresh())
     store = QSettings("pkgmaster", "pkgmaster")
-    if not store.value("welcomed", False, type=bool):
-        tabs.setCurrentWidget(sets)
-        store.setValue("welcomed", True)
+    def assistant():
+        wizard = Wizard(window.packages, tabs)
+        if wizard.exec():
+            wizard.apply_settings()
+            queue = wizard.result_queue()
+            if queue:
+                task("wizard", None, queue)
+        store.setValue("wizard_done", True)
+
+    def restart():
+        if run(["rpm", "-q", "--qf", "%{VERSION}", "pkgmaster"]) not in ("", __version__):
+            server.close()      # let the new copy become the only one
+            subprocess.Popen(["sh", "-c", "sleep 1; exec pkgmaster"], start_new_session=True)
+            app.quit()
+
+    operations.updated.connect(restart)
+    prefs.wizard.connect(assistant)
+    if not background and not store.value("wizard_done", False, type=bool):
+        QTimer.singleShot(1500, assistant)
     outside = External()
     tabs.addTab(outside, tr("x_tab"))
     outside.changed.connect(window.rescan)

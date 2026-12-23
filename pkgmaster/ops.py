@@ -39,6 +39,7 @@ def commands(action, rpms, flatpaks):
 
 class Operations(QWidget):
     changed = pyqtSignal()
+    updated = pyqtSignal()      # this program was updated
 
     def __init__(self):
         super().__init__()
@@ -228,3 +229,5 @@ class Operations(QWidget):
             self.bar.setValue(100)
         self.cancel.setEnabled(True)
         self.changed.emit()
+        if not code and self.action == "self":
+            self.updated.emit()

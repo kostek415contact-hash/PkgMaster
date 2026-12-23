@@ -35,6 +35,8 @@ def build(argv):
                                                   for k in ("free", "nonfree"))]
     if len(argv) == 3 and argv[0] == "service" and argv[1] in ("enable", "disable") and argv[2] in SERVICES:
         return ["/usr/bin/systemctl", argv[1], argv[2]]
+    if len(argv) > 2 and argv[:2] == ["run", "setup"] and all(NAME.fullmatch(n) and not n.endswith(".rpm") for n in argv[2:]):
+        return ["/usr/bin/dnf", f"--setopt=max_parallel_downloads={jobs}", "install", "-y", "--skip-unavailable", "--", *argv[2:]]
     if argv == ["run", "clean"]:
         return ["/usr/bin/dnf", "clean", "all"]
     if flag and argv[1:] == ["upgrade"]:

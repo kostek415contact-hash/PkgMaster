@@ -1,6 +1,7 @@
 from PyQt6.QtCore import Qt, QProcess, QThread, pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QProgressBar, QPushButton, QTabWidget, QVBoxLayout, QWidget
 from pathlib import Path
+from . import about
 from .icons import icon
 from . import maintenance as m, services as s
 from .i18n import tr
@@ -88,7 +89,7 @@ class Maintenance(QTabWidget):
         self.services.clear()
         for unit, on in units:
             name = unit.removesuffix(".service")
-            item = QListWidgetItem(icon("preferences-system-services"), f"{tr('s_' + name)}\n{unit}", self.services)
+            item = QListWidgetItem(icon("preferences-system-services"), f"{tr('s_' + name)}\n{about.service(name)}\n{unit}", self.services)
             item.setData(Qt.ItemDataRole.UserRole, unit)
             item.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
         self.services.blockSignals(False)
@@ -98,7 +99,7 @@ class Maintenance(QTabWidget):
         for repo, name, on in repos:
             if not self.technical.isChecked() and repo.endswith(("-debuginfo", "-source", "-testing")):
                 continue
-            item = QListWidgetItem(icon("folder-cloud"), f"{name}\n{repo}", self.repos)
+            item = QListWidgetItem(icon("folder-cloud"), f"{name}\n{about.repo(repo)}\n{repo}", self.repos)
             item.setData(Qt.ItemDataRole.UserRole, repo)
             if repo not in m.CORE_REPOS:
                 item.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)

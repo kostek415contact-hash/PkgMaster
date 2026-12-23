@@ -1,4 +1,7 @@
 # Changelog
+## 0.16.0
+- Settings split into program and system, descriptions for repositories and services
+- Profiles with names and descriptions, first-start assistant, restart after self-update
 ## 0.15.0
 - Faster start (cached list), applications/system split, many more profile programs
 - Simpler External tab with README instructions, background mode, more KDE settings

@@ -1,8 +1,9 @@
 from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QColor, QIcon
 from PyQt6.QtWidgets import (QFileDialog, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QListWidget,
     QListWidgetItem, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
-from . import profiles
-from .icons import icon
+from . import about, profiles
+from .icons import icon, index
 from .i18n import tr
 from .ops import HELPER
 
@@ -35,10 +36,16 @@ class Profiles(QWidget):
         for key, command in (("rpmfusion", [*HELPER, "run", "rpmfusion"]), ("flathub", FLATHUB)):
             self.button(sources, key, "list-add", lambda k=key, c=command: self.task.emit(k, None, [list(c)]))
         sources.addStretch()
+        self.button(sources, "p_all", "edit-select-all", lambda: self.mark(True))
+        self.button(sources, "p_none", "edit-select-none", lambda: self.mark(False))
         right.addLayout(sources)
-        self.table = QTableWidget(0, 3)
-        self.table.setHorizontalHeaderLabels([tr(k) for k in ("name", "source", "p_status")])
-        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.table = QTableWidget(0, 4)
+        self.table.setHorizontalHeaderLabels([tr(k) for k in ("name", "description", "source", "p_status")])
+        head = self.table.horizontalHeader()
+        head.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        head.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        head.setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)
+        self.table.setColumnWidth(0, 250)
         self.table.verticalHeader().hide()
         self.table.verticalHeader().setDefaultSectionSize(40)
         self.table.setShowGrid(False)
@@ -85,8 +92,8 @@ class Profiles(QWidget):
         entry = self.current()
         if not entry:
             return
-        name, profile, _, mine = entry
-        self.title.setText(name)
+        name, profile, picture, mine = entry
+        self.title.setText(f"{name} · {len(profile['rpms']) + len(profile['flatpaks'])}")
         self.drop.setEnabled(mine)
         have = {(p.source, p.name) for p in self.packages()}
         rows = [(n, "rpm") for n in profile["rpms"]] + [(n, "flatpak") for n in profile["flatpaks"]]
@@ -94,16 +101,26 @@ class Profiles(QWidget):
         self.table.setRowCount(len(rows))
         for r, (program, source) in enumerate(rows):
             there = (source, program) in have
-            first = QTableWidgetItem(icon(program), program)
+            title, text = about.program(program)
+            first = QTableWidgetItem(QIcon.fromTheme(index().get(program.lower(), program), icon(picture)), title)
             first.setData(Qt.ItemDataRole.UserRole, (program, source, there))
             first.setCheckState(Qt.CheckState.Unchecked if there else Qt.CheckState.Checked)
             self.table.setItem(r, 0, first)
-            self.table.setItem(r, 1, QTableWidgetItem(source))
-            self.table.setItem(r, 2, QTableWidgetItem(tr("p_have" if there else "p_lack")))
+            first.setToolTip(program)
+            state = QTableWidgetItem(tr("p_have" if there else "p_lack"))
+            state.setForeground(QColor("#2ecc71" if there else "#f6a723"))
+            for column, item in ((1, QTableWidgetItem(text)), (2, QTableWidgetItem(source)), (3, state)):
+                self.table.setItem(r, column, item)
         self.table.blockSignals(False)
         self.count()
 
     refresh = show_profile
+
+    def mark(self, on):
+        for r in range(self.table.rowCount()):
+            cell = self.table.item(r, 0)
+            if not cell.data(Qt.ItemDataRole.UserRole)[2]:      # installed ones stay unticked
+                cell.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
 
     def wanted(self):
         cells = (self.table.item(r, 0) for r in range(self.table.rowCount()))

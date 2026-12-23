@@ -1,7 +1,7 @@
 import tarfile
-from PyQt6.QtCore import QSettings
+from PyQt6.QtCore import QSettings, pyqtSignal
 from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
-    QPushButton, QSpinBox, QVBoxLayout, QWidget)
+    QPushButton, QSpinBox, QTabWidget, QVBoxLayout, QWidget)
 from . import kde, maintenance
 from .i18n import tr
 
@@ -9,6 +9,8 @@ def jobs():
     return max(1, min(20, QSettings("pkgmaster", "pkgmaster").value("jobs", 5, type=int)))
 
 class Settings(QWidget):
+    wizard = pyqtSignal()
+
     def __init__(self):
         super().__init__()
         from . import extras_view as e
@@ -42,13 +44,21 @@ class Settings(QWidget):
         box.addLayout(row)
         box.addWidget(self.status)
         self.update_box = e.SelfUpdate()
-        columns = QHBoxLayout(self)
-        for groups in ((program, desktop, self.update_box), (e.appearance(), e.kde_themes(), e.auto_update())):
-            column = QVBoxLayout()
+        again = QPushButton(tr("w_again"))
+        again.clicked.connect(lambda _: self.wizard.emit())
+        form.addRow(again)
+        pages = QTabWidget()
+        for title, hint, groups in (("g_program", "h_program", (program, e.appearance(), self.update_box)),
+                                    ("g_system", "h_system", (desktop, e.kde_themes(), e.auto_update()))):
+            page = QWidget()
+            column = QVBoxLayout(page)
+            column.addWidget(QLabel(tr(hint), objectName="hint", wordWrap=True))
             for group in groups:
+                group.setMaximumWidth(900)
                 column.addWidget(group)
             column.addStretch()
-            columns.addLayout(column, 1)
+            pages.addTab(page, tr(title))
+        QVBoxLayout(self).addWidget(pages)
 
     def change(self, where, value):
         kde.write(*where, value)
