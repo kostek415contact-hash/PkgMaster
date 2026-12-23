@@ -57,3 +57,13 @@ def install_appimage(source, name=None, home=None):
     (menu / f"appimage-{title}.desktop").write_text(
         f'[Desktop Entry]\nType=Application\nName={title}\nExec="{target}"\nCategories=Utility;\n', encoding="utf-8")
     return target
+
+def instructions(folder):
+    """Installation-related sections of the README, or all of it when there are none."""
+    path = next((p for p in sorted(Path(folder).glob("*")) if p.name.lower() == "readme.md" and not p.is_symlink()), None)
+    if not path:
+        return ""
+    text = path.read_text(encoding="utf-8", errors="replace")[:200_000]
+    parts = re.split(r"(?m)^(?=#{1,3} )", text)
+    wanted = [p for p in parts if re.match(r"#+ .*(instal|usage|require|getting started|quick start|wymag|uruch)", p, re.I)]
+    return "".join(wanted) or text

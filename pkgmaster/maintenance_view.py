@@ -1,5 +1,7 @@
 from PyQt6.QtCore import Qt, QProcess, QThread, pyqtSignal
-from PyQt6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QPushButton, QTabWidget, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QProgressBar, QPushButton, QTabWidget, QVBoxLayout, QWidget
+from pathlib import Path
+from .icons import icon
 from . import maintenance as m, services as s
 from .i18n import tr
 from .ops import HELPER
@@ -9,10 +11,10 @@ FLATPAK_UPDATE = ["flatpak", "update", "-y", "--noninteractive"]
 FLATPAK_UNUSED = ["flatpak", "uninstall", "--unused", "-y", "--noninteractive"]
 
 class Load(QThread):
-    done = pyqtSignal(list, list)
+    done = pyqtSignal(list, list, list)
     disk = False
     def run(self):
-        self.done.emit(m.repos(), m.disk_usage() if self.disk else [])
+        self.done.emit(m.repos(), m.disk_usage() if self.disk else [], s.services())
 
 class Maintenance(QTabWidget):
     request = pyqtSignal(str, object, list)     # title key, preview command, commands
@@ -42,6 +44,9 @@ class Maintenance(QTabWidget):
         layout = QVBoxLayout(repo_page)
         layout.addWidget(QLabel(tr("repo_hint")))
         layout.addWidget(self.repos)
+        self.technical = QCheckBox(tr("repo_all"))
+        self.technical.toggled.connect(lambda _: self.refresh())
+        layout.addWidget(self.technical)
         self.addTab(tasks, tr("m_tasks"))
         self.addTab(repo_page, tr("m_repos"))
         auto_page = QWidget()
@@ -70,26 +75,30 @@ class Maintenance(QTabWidget):
         self.auto.blockSignals(True)
         self.auto.clear()
         for path, name, on in m.autostart():
-            item = QListWidgetItem(name, self.auto)
+            item = QListWidgetItem(icon(path.stem), f"{name}\n{path.name}", self.auto)
             item.setData(Qt.ItemDataRole.UserRole, path)
             item.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
         self.auto.blockSignals(False)
-        self.services.blockSignals(True)
-        self.services.clear()
-        for unit, on in s.services():
-            item = QListWidgetItem(unit, self.services)
-            item.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
-        self.services.blockSignals(False)
-        self.services.setEnabled(True)
         if not self.loader.isRunning():
             self.loader.disk = self.currentIndex() == 3
             self.loader.start()
 
-    def fill(self, repos, usage):
+    def fill(self, repos, usage, units):
+        self.services.blockSignals(True)
+        self.services.clear()
+        for unit, on in units:
+            name = unit.removesuffix(".service")
+            item = QListWidgetItem(icon("preferences-system-services"), f"{tr('s_' + name)}\n{unit}", self.services)
+            item.setData(Qt.ItemDataRole.UserRole, unit)
+            item.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
+        self.services.blockSignals(False)
+        self.services.setEnabled(True)
         self.repos.blockSignals(True)
         self.repos.clear()
         for repo, name, on in repos:
-            item = QListWidgetItem(f"{repo} — {name}", self.repos)
+            if not self.technical.isChecked() and repo.endswith(("-debuginfo", "-source", "-testing")):
+                continue
+            item = QListWidgetItem(icon("folder-cloud"), f"{name}\n{repo}", self.repos)
             item.setData(Qt.ItemDataRole.UserRole, repo)
             if repo not in m.CORE_REPOS:
                 item.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
@@ -97,7 +106,12 @@ class Maintenance(QTabWidget):
         self.repos.setEnabled(True)
         self.disk.clear()
         for size, folder in usage:
-            self.disk.addItem(f"{size / 1e9:8.2f} GB    {folder}")
+            item = QListWidgetItem(self.disk)
+            line = QProgressBar(maximum=1000, value=int(1000 * size / usage[0][0]))
+            line.setFormat(f"{folder.replace(str(Path.home()), '~')}   ·   {size / 1e9:.2f} GB")
+            line.setFixedHeight(30)
+            item.setSizeHint(line.sizeHint())
+            self.disk.setItemWidget(item, line)
 
     def toggle_repo(self, item):
         repo = item.data(Qt.ItemDataRole.UserRole)
@@ -110,7 +124,7 @@ class Maintenance(QTabWidget):
         if self.change.state() == QProcess.ProcessState.NotRunning:
             action = "enable" if item.checkState() == Qt.CheckState.Checked else "disable"
             self.services.setEnabled(False)
-            self.change.start(HELPER[0], [*HELPER[1:], "service", action, item.text()])
+            self.change.start(HELPER[0], [*HELPER[1:], "service", action, item.data(Qt.ItemDataRole.UserRole)])
 
     def add_auto(self):
         apps = m.applications()

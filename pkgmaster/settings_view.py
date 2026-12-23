@@ -2,7 +2,7 @@ import tarfile
 from PyQt6.QtCore import QSettings
 from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
     QPushButton, QSpinBox, QVBoxLayout, QWidget)
-from . import kde
+from . import kde, maintenance
 from .i18n import tr
 
 def jobs():
@@ -19,7 +19,10 @@ class Settings(QWidget):
         spin.valueChanged.connect(lambda v: store.setValue("jobs", v))
         form.addRow(tr("jobs"), spin)
         tray = QCheckBox(tr("t_keep"), checked=store.value("tray", False, type=bool))
-        tray.toggled.connect(lambda on: QSettings("pkgmaster", "pkgmaster").setValue("tray", on))
+        def background(on):
+            QSettings("pkgmaster", "pkgmaster").setValue("tray", on)
+            maintenance.background(on)
+        tray.toggled.connect(background)
         form.addRow(tray)
         form.addRow(QLabel(tr("t_keys").replace(" · ", "\n"), objectName="hint"))
         self.status = QLabel(objectName="hint", wordWrap=True)

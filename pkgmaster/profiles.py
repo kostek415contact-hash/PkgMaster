@@ -5,14 +5,14 @@ from . import kde
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+~-]*")
 BUILTIN = {
-    "p_games": {"rpms": ["steam", "lutris", "gamemode", "mangohud"], "flatpaks": ["com.discordapp.Discord"]},
-    "p_office": {"rpms": ["libreoffice", "thunderbird", "okular", "kcalc"]},
-    "p_media": {"rpms": ["vlc", "kdenlive", "obs-studio", "audacity"]},
-    "p_graphics": {"rpms": ["gimp", "inkscape", "krita", "blender", "darktable"]},
-    "p_dev": {"rpms": ["git", "gcc", "make", "podman", "cmake"]},
-    "p_cad": {"rpms": ["kicad", "freecad"]},
-    "p_net": {"rpms": ["firefox", "chromium", "qbittorrent"], "flatpaks": ["com.spotify.Client"]},
-    "p_tools": {"rpms": ["htop", "fastfetch", "gparted", "filelight"], "flatpaks": ["com.github.tchx84.Flatseal"]},
+    "p_games": {"rpms": 'steam gamemode mangohud gamescope steam-devices goverlay wine winetricks'.split(), "flatpaks": 'com.heroicgameslauncher.hgl com.discordapp.Discord net.davidotek.pupgui2 org.prismlauncher.PrismLauncher com.usebottles.bottles'.split()},
+    "p_office": {"rpms": 'libreoffice thunderbird okular kcalc kate skanpage kolourpaint korganizer'.split(), "flatpaks": 'md.obsidian.Obsidian org.onlyoffice.desktopeditors'.split()},
+    "p_media": {"rpms": 'vlc mpv kdenlive obs-studio audacity handbrake-gui haruna elisa-player k3b'.split(), "flatpaks": 'com.spotify.Client'.split()},
+    "p_graphics": {"rpms": 'gimp inkscape krita blender darktable digikam scribus rawtherapee'.split(), "flatpaks": ''.split()},
+    "p_dev": {"rpms": 'git gcc gcc-c++ make cmake podman python3-pip nodejs kdevelop'.split(), "flatpaks": 'com.visualstudio.code com.getpostman.Postman'.split()},
+    "p_cad": {"rpms": 'kicad freecad openscad arduino-builder esptool minicom'.split(), "flatpaks": 'cc.arduino.IDE2 com.ultimaker.cura com.prusa3d.PrusaSlicer'.split()},
+    "p_net": {"rpms": 'firefox chromium qbittorrent filezilla remmina krdc kdeconnectd'.split(), "flatpaks": 'com.google.Chrome org.telegram.desktop com.slack.Slack us.zoom.Zoom'.split()},
+    "p_tools": {"rpms": 'htop btop fastfetch gparted filelight ark p7zip timeshift kde-partitionmanager'.split(), "flatpaks": 'com.github.tchx84.Flatseal it.mijorus.gearlever io.github.flattool.Warehouse'.split()},
 }
 FOLDER = Path.home() / ".config/pkgmaster/profiles"
 

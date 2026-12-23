@@ -1,4 +1,7 @@
 # Changelog
+## 0.15.0
+- Faster start (cached list), applications/system split, many more profile programs
+- Simpler External tab with README instructions, background mode, more KDE settings
 ## 0.14.1
 - Self-update compares the version of the package; a release with a mismatched tag now fails to build
 ## 0.14.0

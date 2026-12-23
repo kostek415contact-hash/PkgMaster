@@ -61,11 +61,27 @@ def kde_themes():
     form = QFormLayout(group)
     for label, tool, pattern in (("colors", "plasma-apply-colorscheme", r"^\s*\*\s+(\S+)"),
                                  ("global_theme", "plasma-apply-lookandfeel", r"^\s*(\S+)\s*$")):
-        names = re.findall(pattern, run([tool, "-l" if "color" in tool else "--list"]), re.M)
         box = QComboBox()
         box.addItem(tr("choose"))
-        box.addItems(names)
-        box.setEnabled(bool(names))
+        box.setEnabled(False)
+        def load(t=tool, p=pattern):
+            text = run([t, "-l" if "color" in t else "--list"])
+            if "color" in t:
+                current = re.search(r"\*\s+(\S+) \(", text)
+                current = current[1] if current else ""
+            else:
+                current = run(["kreadconfig6", "--file", "kdeglobals", "--group", "KDE", "--key", "LookAndFeelPackage"]).strip()
+            return re.findall(p, text, re.M), current
+        def fill(result, error, b=box):
+            if result and result[0]:
+                b.addItems(result[0])
+                b.setCurrentIndex(max(0, b.findText(result[1])))
+                b.setEnabled(True)
+        job = Job(load)
+        job.done.connect(fill)
+        job.setParent(group)
+        job.start()
+        QApplication.instance().aboutToQuit.connect(job.wait)
         def apply(index, b=box, t=tool):
             if index > 0:
                 run([t, b.currentText()] if "color" in t else [t, "-a", b.currentText()])

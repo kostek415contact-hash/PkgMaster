@@ -6,7 +6,10 @@ from .scanner import run
 # key, file, group, entry, default, value when ticked, value when not
 SETTINGS = (("k_single", "kdeglobals", "KDE", "SingleClick", "false", "true", "false"),
             ("k_anim", "kdeglobals", "KDE", "AnimationDurationFactor", "1", "1", "0"),
-            ("k_index", "baloofilerc", "Basic Settings", "Indexing-Enabled", "true", "true", "false"))
+            ("k_index", "baloofilerc", "Basic Settings", "Indexing-Enabled", "true", "true", "false"),
+            ("k_night", "kwinrc", "NightColor", "Active", "false", "true", "false"),
+            ("k_logout", "ksmserverrc", "General", "confirmLogout", "true", "true", "false"),
+            ("k_session", "ksmserverrc", "General", "loginMode", "restorePreviousLogout", "restorePreviousLogout", "emptySession"))
 FILES = ("kdeglobals", "kwinrc", "kglobalshortcutsrc", "plasma-org.kde.plasma.desktop-appletsrc",
          "plasmashellrc", "dolphinrc", "konsolerc", "baloofilerc", "kxkbrc")
 

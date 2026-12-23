@@ -58,6 +58,16 @@ def applications(folders=None):
                 result[name] = path
     return result
 
+def background(on, folder=None):
+    """Start PkgMaster hidden in the tray at login."""
+    folder = Path(folder or Path.home() / ".config/autostart")
+    target = folder / "pkgmaster-background.desktop"
+    if not on:
+        target.unlink(missing_ok=True)
+        return
+    folder.mkdir(parents=True, exist_ok=True)
+    target.write_text("[Desktop Entry]\nType=Application\nName=PkgMaster\nIcon=pkgmaster\nExec=pkgmaster --background\n")
+
 def add_autostart(source, folder=None):
     folder = Path(folder or Path.home() / ".config/autostart")
     folder.mkdir(parents=True, exist_ok=True)

@@ -1,3 +1,5 @@
+import os, sys
+from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtGui import QIcon
 from PyQt6.QtCore import QSettings, Qt, QThread, pyqtSignal
 from PyQt6.QtGui import QColor
@@ -6,7 +8,7 @@ from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QHeaderView, QLabel, QLi
 from .catalog import export_script
 from .download import Download
 from .i18n import tr
-from . import desktop, icons, theme
+from . import cache, desktop, icons, theme
 from .history import duplicates
 from .history_view import History
 from .maintenance_view import Maintenance
@@ -43,7 +45,8 @@ class Window(QWidget):
         self.packages = []
         self.search = QLineEdit(placeholderText=tr("search"))
         self.side = QListWidget()
-        self.side.setFixedWidth(230)
+        self.side.setFixedWidth(260)
+        self.side.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.table = QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels([tr(k) for k in ("name", "source", "size", "category", "rating", "hardware")])
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
@@ -72,9 +75,16 @@ class Window(QWidget):
         self.scan.step.connect(lambda s: self.status.setText(tr("scanning", s)))
         self.scan.done.connect(self.fill)
         if autoscan:
+            saved = cache.load()
+            if saved:
+                self.fill(saved)
             self.scan.start()
 
     def fill(self, packages):
+        if packages == self.packages and packages:
+            self.status.setText(tr("count", len(packages), len(packages)))
+            return
+        cache.save(packages)
         self.packages = packages
         self.doubles = duplicates(packages)
         self.export_button.setEnabled(bool(packages))
@@ -97,15 +107,27 @@ class Window(QWidget):
         self.table.setSortingEnabled(True)
         self.table.sortByColumn(0, Qt.SortOrder.AscendingOrder)
         self.table.blockSignals(False)
+        previous = self.side.currentItem()
+        previous = previous.data(Qt.ItemDataRole.UserRole) if previous else "app"
+        self.side.blockSignals(True)
         self.side.clear()
-        for key in ("all", "app", "driver", "codec", "library", "other", "mine", "duplicates"):
-            count = sum(self.matches(p, key) for p in packages)
-            item = QListWidgetItem(f"{tr(key)}  ({count})")
-            item.setData(Qt.ItemDataRole.UserRole, key)
-            self.side.addItem(item)
-        self.side.setCurrentRow(0)
+        select = 1
+        for head, keys in (("sec_apps", ("app", "mine", "flatpak", "duplicates")),
+                           ("sec_system", ("driver", "codec", "library", "other", "all"))):
+            title = QListWidgetItem(tr(head).upper(), self.side)
+            title.setFlags(Qt.ItemFlag.NoItemFlags)
+            for key in keys:
+                item = QListWidgetItem(f"{tr(key)}  ({sum(self.matches(p, key) for p in packages)})", self.side)
+                item.setData(Qt.ItemDataRole.UserRole, key)
+                if key == previous:
+                    select = self.side.count() - 1
+        self.side.blockSignals(False)
+        self.side.setCurrentRow(select)
+        self.filter()
 
     def matches(self, p, key):
+        if key == "flatpak":
+            return p.source in ("flatpak", "snap", "appimage") and p.category == "app"
         if key == "duplicates":
             return (p.source, p.name) in self.doubles
         return key == "all" or (p.mine if key == "mine" else p.category == key)
@@ -151,10 +173,19 @@ class Window(QWidget):
         self.status.setText(tr("selected", len(picked), sum(p.size for p in picked) / 1e6))
 
 def main():
+    background = "--background" in sys.argv
     app = QApplication([])
     app.setApplicationName("pkgmaster")
     app.setDesktopFileName("pkgmaster")     # Wayland takes the window icon from this
     app.setWindowIcon(QIcon.fromTheme("pkgmaster"))
+    name = f"pkgmaster-{os.getuid()}"
+    other = QLocalSocket()
+    other.connectToServer(name)
+    if other.waitForConnected(200):     # already running (maybe in the tray): it shows itself
+        return 0
+    QLocalServer.removeServer(name)
+    server = QLocalServer(app)
+    server.listen(name)
     window, download = Window(), Download()
     class Tabs(QTabWidget):          # "outside" is bound before any close
         def closeEvent(self, event):
@@ -235,10 +266,11 @@ def main():
     tabs.resize(1200, 780)
     desktop.setup(tabs, window, download, operations, lambda: operations.busy() or outside.busy())
     app.setQuitOnLastWindowClosed(False)    # closeEvent decides
-    tabs.show()
+    tabs.setVisible(not (background and desktop.keep_in_tray()))
     memory = QSettings("pkgmaster", "pkgmaster")
     if memory.value("geometry"):
         tabs.restoreGeometry(memory.value("geometry"))
+    server.newConnection.connect(lambda: (server.nextPendingConnection().close(), tabs.showNormal(), tabs.activateWindow()))
     app.aboutToQuit.connect(lambda: memory.setValue("geometry", tabs.saveGeometry()))
     code = app.exec()
     for thread in (window.scan, download.worker, care.loader, prefs.update_box.job):

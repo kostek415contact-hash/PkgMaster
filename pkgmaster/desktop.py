@@ -1,5 +1,5 @@
 """Tray icon, notifications and keyboard shortcuts."""
-from PyQt6.QtCore import QSettings
+from PyQt6.QtCore import QSettings, QTimer
 from PyQt6.QtGui import QIcon, QKeySequence, QShortcut
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 from .i18n import tr
@@ -46,4 +46,15 @@ def setup(tabs, window, download, operations, busy):
     tray.setContextMenu(menu)
     tray.activated.connect(lambda reason: reason == QSystemTrayIcon.ActivationReason.Trigger and show())
     tray.show()
+    from .external_view import Job
+    from .services import check
+    jobs = []
+    def look():
+        if keep_in_tray() and not (jobs and jobs[-1].isRunning()):
+            jobs[:] = [Job(check)]
+            jobs[-1].start()
+    timer = QTimer(tabs, interval=6 * 3600 * 1000)
+    timer.timeout.connect(look)
+    timer.start()
+    QApplication.instance().aboutToQuit.connect(lambda: [j.wait() for j in jobs])
     operations.changed.connect(lambda: tabs.isActiveWindow() or tray.showMessage("pkgmaster", operations.title.text()))

@@ -27,7 +27,13 @@ def index(folders=FOLDERS):
     return result
 
 @lru_cache(maxsize=None)
+def generic(category):
+    return QIcon.fromTheme(FALLBACK.get(category, "package-x-generic"))
+
+@lru_cache(maxsize=None)
 def icon(name, category="app"):
+    if category != "app":
+        return generic(category)    # thousands of libraries: no theme lookup for each
     found = index().get(name.lower(), name)
     if found.startswith("/"):
         return QIcon(found)
