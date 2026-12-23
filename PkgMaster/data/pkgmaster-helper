@@ -1,0 +1,64 @@
+#!/usr/bin/python3 -I
+"""Root helper: only `dnf install|remove` of plain package names, or a snapshot."""
+import os, re, sys
+
+SERVICES = ("cups.service", "bluetooth.service", "ModemManager.service", "avahi-daemon.service",
+            "abrtd.service", "sshd.service")
+
+def fedora_version():
+    with open("/etc/os-release") as f:
+        return re.search(r"^VERSION_ID=(\d+)", f.read(), re.M)[1]
+
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+:~-]*")
+
+def autoupdate(mode, base="/etc/systemd/system"):
+    """Write or remove the unattended update timer. Returns systemctl arguments."""
+    timer = "pkgmaster-autoupdate.timer"
+    if mode == "off":
+        return ["disable", "--now", timer]
+    with open(f"{base}/pkgmaster-autoupdate.service", "w") as f:
+        f.write("[Service]\nType=oneshot\nExecStart=/usr/bin/dnf upgrade -y --refresh\n"
+                "ExecStart=-/usr/bin/flatpak update -y --noninteractive --system\n")
+    with open(f"{base}/{timer}", "w") as f:
+        f.write(f"[Unit]\nDescription=PkgMaster {mode} updates\n\n[Timer]\nOnCalendar={mode}\nPersistent=true\n"
+                "RandomizedDelaySec=15min\n\n[Install]\nWantedBy=timers.target\n")
+    return ["enable", timer]
+
+def build(argv):
+    jobs = 5
+    if argv and re.fullmatch(r"jobs=([1-9]|1[0-9]|20)", argv[0]):
+        jobs, argv = int(argv[0][5:]), argv[1:]
+    flag = {"preview": "--assumeno", "run": "-y"}.get(argv[0] if argv else "")
+    if argv == ["run", "rpmfusion"]:
+        v = fedora_version()
+        return ["/usr/bin/dnf", "install", "-y", *(f"https://mirrors.rpmfusion.org/{k}/fedora/rpmfusion-{k}-release-{v}.noarch.rpm"
+                                                  for k in ("free", "nonfree"))]
+    if len(argv) == 3 and argv[0] == "service" and argv[1] in ("enable", "disable") and argv[2] in SERVICES:
+        return ["/usr/bin/systemctl", argv[1], argv[2]]
+    if argv == ["run", "clean"]:
+        return ["/usr/bin/dnf", "clean", "all"]
+    if flag and argv[1:] == ["upgrade"]:
+        return ["/usr/bin/dnf", f"--setopt=max_parallel_downloads={jobs}", "upgrade", "--refresh", flag]
+    if flag and argv[1:] == ["autoremove"]:
+        return ["/usr/bin/dnf", "autoremove", flag]
+    if (len(argv) == 3 and argv[0] == "repo" and argv[1] in ("enable", "disable") and NAME.fullmatch(argv[2])
+            and argv[2] not in ("fedora", "updates")):
+        return ["/usr/bin/dnf", "config-manager", "setopt", f"{argv[2]}.enabled={int(argv[1] == 'enable')}"]
+    if argv == ["snapshot"]:
+        return ["/usr/bin/snapper", "-c", "root", "create", "--description", "pkgmaster"]
+    if (len(argv) < 3 or argv[0] not in ("preview", "run") or argv[1] not in ("install", "remove")
+            or not all(NAME.fullmatch(n) and not n.endswith(".rpm") for n in argv[2:])):
+        return None
+    return ["/usr/bin/dnf", f"--setopt=max_parallel_downloads={jobs}", argv[1], "--assumeno" if argv[0] == "preview" else "-y", "--", *argv[2:]]
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["autoupdate"] and sys.argv[2:] in (["off"], ["daily"], ["weekly"]):
+        import subprocess
+        arguments = autoupdate(sys.argv[2])
+        for step in (["daemon-reload"], arguments, *([["restart", "pkgmaster-autoupdate.timer"]] if sys.argv[2] != "off" else [])):
+            subprocess.run(["/usr/bin/systemctl", *step], check=True)
+        sys.exit(0)
+    command = build(sys.argv[1:])
+    if not command:
+        sys.exit("pkgmaster-helper: request refused")
+    os.execve(command[0], command, {"LC_ALL": "C.UTF-8", "PATH": "/usr/sbin:/usr/bin", "HOME": "/root"})

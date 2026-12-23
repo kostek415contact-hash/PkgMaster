@@ -1,11 +1,15 @@
-from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox,
-    QPushButton, QVBoxLayout, QWidget)
+from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtWidgets import (QFileDialog, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QListWidget,
+    QListWidgetItem, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 from . import profiles
+from .icons import icon
 from .i18n import tr
 from .ops import HELPER
 
 FLATHUB = ["flatpak", "remote-add", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo"]
+ICONS = {"p_games": "applications-games", "p_office": "applications-office", "p_media": "applications-multimedia",
+         "p_graphics": "applications-graphics", "p_dev": "applications-development",
+         "p_cad": "applications-engineering", "p_net": "applications-internet", "p_tools": "applications-utilities"}
 
 class Profiles(QWidget):
     install = pyqtSignal(str, list, list)
@@ -14,47 +18,156 @@ class Profiles(QWidget):
     def __init__(self, packages):
         super().__init__()
         self.packages = packages        # callable returning the last scan
-        box = QVBoxLayout(self)
-        intro = QLabel(tr("welcome"), wordWrap=True)
-        box.addWidget(intro)
+        outer = QHBoxLayout(self)
+        left, right = QVBoxLayout(), QVBoxLayout()
+        outer.addLayout(left)
+        outer.addLayout(right, 1)
+        self.list = QListWidget()
+        self.list.setFixedWidth(260)
+        left.addWidget(self.list, 1)
+        self.button(left, "p_new", "list-add", self.new)
+        self.button(left, "p_save", "document-save", self.snapshot)
+        self.button(left, "p_load", "document-open", self.load)
+        self.title = QLabel(objectName="heading")
+        right.addWidget(self.title)
+        right.addWidget(QLabel(tr("welcome"), objectName="hint", wordWrap=True))
         sources = QHBoxLayout()
         for key, command in (("rpmfusion", [*HELPER, "run", "rpmfusion"]), ("flathub", FLATHUB)):
-            button = QPushButton(tr(key))
-            button.clicked.connect(lambda _, k=key, c=command: self.task.emit(k, None, [list(c)]))
-            sources.addWidget(button)
-        box.addLayout(sources)
-        self.list = QListWidget()
-        for key, data in profiles.BUILTIN.items():
-            item = QListWidgetItem(f"{tr(key)}: {', '.join(data['rpms'])}", self.list)
-            item.setData(256, profiles.clean(data))
-        box.addWidget(self.list)
-        row = QHBoxLayout()
-        for key, action in (("p_apply", self.apply), ("p_save", self.save), ("p_load", self.load)):
-            button = QPushButton(tr(key))
-            button.clicked.connect(action)
-            row.addWidget(button)
-        box.addLayout(row)
+            self.button(sources, key, "list-add", lambda k=key, c=command: self.task.emit(k, None, [list(c)]))
+        sources.addStretch()
+        right.addLayout(sources)
+        self.table = QTableWidget(0, 3)
+        self.table.setHorizontalHeaderLabels([tr(k) for k in ("name", "source", "p_status")])
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.table.verticalHeader().hide()
+        self.table.verticalHeader().setDefaultSectionSize(40)
+        self.table.setShowGrid(False)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        right.addWidget(self.table, 1)
+        foot = QHBoxLayout()
+        self.button(foot, "p_add", "list-add", self.add)
+        self.button(foot, "p_remove", "list-remove", self.remove)
+        self.button(foot, "p_export", "document-export", self.export)
+        self.drop = self.button(foot, "p_delete", "edit-delete", self.delete)
+        foot.addStretch()
+        self.go = self.button(foot, "p_apply", "download", self.apply)
+        self.go.setObjectName("primary")
+        right.addLayout(foot)
+        self.list.currentRowChanged.connect(self.show_profile)
+        self.table.itemChanged.connect(self.count)
+        self.reload()
 
-    def apply(self, *_, profile=None):
-        item = self.list.currentItem()
-        profile = profile or (item and item.data(256))
-        if not profile or not self.packages():
-            return
-        rpms, flatpaks = profiles.missing(profile, self.packages())
-        if profile["settings"]:
-            profiles.apply_settings(profile)
-        if rpms or flatpaks:
-            self.install.emit("install", rpms, [(n, "flathub") for n in flatpaks])
-        else:
-            QMessageBox.information(self, tr("profiles"), tr("nothing"))
+    def button(self, layout, key, theme_icon, action):
+        button = QPushButton(tr(key))
+        button.setIcon(icon(theme_icon))
+        button.clicked.connect(lambda _: action())
+        layout.addWidget(button)
+        return button
 
-    def save(self):
-        if not self.packages():
+    def reload(self, select=None):
+        self.entries = [(tr(k), profiles.clean(v), ICONS[k], False) for k, v in profiles.BUILTIN.items()]
+        self.entries += [(n, p, "bookmarks", True) for n, p in profiles.own().items()]
+        self.list.blockSignals(True)
+        self.list.clear()
+        for name, _, picture, mine in self.entries:
+            QListWidgetItem(icon(picture), f"{name} {tr('p_own')}" if mine else name, self.list)
+        self.list.blockSignals(False)
+        row = next((i for i, e in enumerate(self.entries) if e[0] == select and e[3]), 0)
+        self.list.setCurrentRow(row)
+        self.show_profile()
+
+    def current(self):
+        row = self.list.currentRow()
+        return self.entries[row] if 0 <= row < len(self.entries) else None
+
+    def show_profile(self, *_):
+        entry = self.current()
+        if not entry:
             return
-        path, _ = QFileDialog.getSaveFileName(self, tr("p_save"), "profile.json", "*.json")
+        name, profile, _, mine = entry
+        self.title.setText(name)
+        self.drop.setEnabled(mine)
+        have = {(p.source, p.name) for p in self.packages()}
+        rows = [(n, "rpm") for n in profile["rpms"]] + [(n, "flatpak") for n in profile["flatpaks"]]
+        self.table.blockSignals(True)
+        self.table.setRowCount(len(rows))
+        for r, (program, source) in enumerate(rows):
+            there = (source, program) in have
+            first = QTableWidgetItem(icon(program), program)
+            first.setData(Qt.ItemDataRole.UserRole, (program, source, there))
+            first.setCheckState(Qt.CheckState.Unchecked if there else Qt.CheckState.Checked)
+            self.table.setItem(r, 0, first)
+            self.table.setItem(r, 1, QTableWidgetItem(source))
+            self.table.setItem(r, 2, QTableWidgetItem(tr("p_have" if there else "p_lack")))
+        self.table.blockSignals(False)
+        self.count()
+
+    refresh = show_profile
+
+    def wanted(self):
+        cells = (self.table.item(r, 0) for r in range(self.table.rowCount()))
+        picked = [c.data(Qt.ItemDataRole.UserRole) for c in cells if c.checkState() == Qt.CheckState.Checked]
+        return [(n, s) for n, s, there in picked if not there]
+
+    def count(self, *_):
+        number = len(self.wanted())
+        self.go.setText(tr("p_install", number))
+        self.go.setEnabled(bool(number) and bool(self.packages()))
+
+    def keep(self, name, profile):
+        try:
+            profiles.store(name, profile)
+        except OSError as error:
+            QMessageBox.warning(self, tr("profiles"), str(error))
+        self.reload(profiles.safe_name(name))
+
+    def ask_name(self, default=""):
+        name, ok = QInputDialog.getText(self, tr("p_new"), tr("p_name"), text=default)
+        return profiles.safe_name(name) if ok else ""
+
+    def new(self):
+        name = self.ask_name()
+        if name:
+            self.keep(name, {})
+
+    def snapshot(self):
+        name = self.ask_name()
+        if name and self.packages():
+            self.keep(name, profiles.current(self.packages()))
+
+    def change(self, edit):
+        """Edit the current profile; a built-in one is first copied to the user's own."""
+        name, profile, _, mine = self.current()
+        name = name if mine else self.ask_name(name)
+        if name:
+            edit(profile)
+            self.keep(name, profile)
+
+    def add(self):
+        program, ok = QInputDialog.getText(self, tr("p_add"), tr("find"))
+        program = program.strip()
+        if ok and profiles.NAME.fullmatch(program):
+            kind = "flatpaks" if program.count(".") >= 2 else "rpms"
+            self.change(lambda p: p[kind].append(program) if program not in p[kind] else None)
+
+    def remove(self):
+        cell = self.table.item(self.table.currentRow(), 0)
+        if cell:
+            program, source, _ = cell.data(Qt.ItemDataRole.UserRole)
+            self.change(lambda p: p[source + "s"].remove(program))
+
+    def delete(self):
+        name, _, _, mine = self.current()
+        if mine and QMessageBox.question(self, tr("p_delete"), name) == QMessageBox.StandardButton.Yes:
+            (profiles.FOLDER / f"{name}.json").unlink(missing_ok=True)
+            self.reload()
+
+    def export(self):
+        path, _ = QFileDialog.getSaveFileName(self, tr("p_export"), "profile.json", "*.json")
         if path:
             try:
-                profiles.save(path, profiles.current(self.packages()))
+                profiles.save(path, self.current()[1])
             except OSError as error:
                 QMessageBox.warning(self, tr("profiles"), str(error))
 
@@ -67,9 +180,14 @@ class Profiles(QWidget):
         except (OSError, ValueError) as error:
             QMessageBox.warning(self, tr("profiles"), str(error))
             return
-        summary = "\n".join(data["rpms"] + data["flatpaks"])
-        box = QMessageBox(QMessageBox.Icon.Question, tr("p_load"), tr("p_confirm", len(data["rpms"]) + len(data["flatpaks"])),
-                          QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, self)
-        box.setDetailedText(summary)
-        if box.exec() == QMessageBox.StandardButton.Yes:
-            self.apply(profile=data)
+        name = self.ask_name(path.rsplit("/", 1)[-1][:-5])
+        if name:
+            self.keep(name, data)
+
+    def apply(self):
+        profile = self.current()[1]
+        if profile["settings"]:
+            profiles.apply_settings(profile)
+        wanted = self.wanted()
+        self.install.emit("install", [n for n, s in wanted if s == "rpm"],
+                          [(n, "flathub") for n, s in wanted if s == "flatpak"])

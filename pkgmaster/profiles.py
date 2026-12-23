@@ -1,14 +1,37 @@
 """Sets of programs and KDE settings that can be applied again."""
 import json, re
+from pathlib import Path
 from . import kde
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+~-]*")
 BUILTIN = {
-    "p_games": {"rpms": ["steam", "gamemode", "mangohud"]},
-    "p_office": {"rpms": ["libreoffice", "thunderbird"]},
-    "p_media": {"rpms": ["vlc", "kdenlive", "obs-studio"]},
-    "p_dev": {"rpms": ["git", "gcc", "podman"]},
+    "p_games": {"rpms": ["steam", "lutris", "gamemode", "mangohud"], "flatpaks": ["com.discordapp.Discord"]},
+    "p_office": {"rpms": ["libreoffice", "thunderbird", "okular", "kcalc"]},
+    "p_media": {"rpms": ["vlc", "kdenlive", "obs-studio", "audacity"]},
+    "p_graphics": {"rpms": ["gimp", "inkscape", "krita", "blender", "darktable"]},
+    "p_dev": {"rpms": ["git", "gcc", "make", "podman", "cmake"]},
+    "p_cad": {"rpms": ["kicad", "freecad"]},
+    "p_net": {"rpms": ["firefox", "chromium", "qbittorrent"], "flatpaks": ["com.spotify.Client"]},
+    "p_tools": {"rpms": ["htop", "fastfetch", "gparted", "filelight"], "flatpaks": ["com.github.tchx84.Flatseal"]},
 }
+FOLDER = Path.home() / ".config/pkgmaster/profiles"
+
+def own(folder=FOLDER):
+    """{name: profile} saved by the user."""
+    result = {}
+    for path in sorted(Path(folder).glob("*.json")):
+        try:
+            result[path.stem] = load(path)
+        except (OSError, ValueError):
+            continue
+    return result
+
+def safe_name(name):
+    return re.sub(r"[^\w +-]", "_", name).strip()[:60]
+
+def store(name, profile, folder=FOLDER):
+    Path(folder).mkdir(parents=True, exist_ok=True)
+    save(Path(folder) / f"{safe_name(name)}.json", clean(profile))
 
 def clean(data):
     """Drop anything in a (possibly foreign) profile file that is not a plain name."""

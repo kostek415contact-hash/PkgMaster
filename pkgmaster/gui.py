@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QHeaderView, QLabel, QLi
 from .catalog import export_script
 from .download import Download
 from .i18n import tr
-from . import desktop, theme
+from . import desktop, icons, theme
 from .history import duplicates
 from .history_view import History
 from .maintenance_view import Maintenance
@@ -87,6 +87,7 @@ class Window(QWidget):
                      Item(tr(p.category)), Item(tr(rating), color=rating),
                      Item(tr(p.hardware) if p.hardware else "", color=p.hardware)]
             cells[0].setToolTip(p.summary)
+            cells[0].setIcon(icons.icon(p.name, p.category))
             cells[0].setData(Qt.ItemDataRole.UserRole, p)
             # only RPMs that are not protected can be picked for a removal preview
             if p.rating != "system" and (p.source == "rpm" or (p.source == "flatpak" and p.category == "app")):
@@ -194,6 +195,7 @@ def main():
     tabs.addTab(sets, tr("profiles"))
     sets.install.connect(plan)
     sets.task.connect(task)
+    window.scan.done.connect(lambda *_: sets.refresh())
     store = QSettings("pkgmaster", "pkgmaster")
     if not store.value("welcomed", False, type=bool):
         tabs.setCurrentWidget(sets)

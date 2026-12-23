@@ -1,5 +1,5 @@
 """Updates of this program from GitHub releases."""
-import hashlib, json, urllib.request
+import hashlib, json, re, urllib.request
 from pathlib import Path
 from . import __version__
 
@@ -11,11 +11,11 @@ def number(version):
 
 def pick(release, current=__version__):
     """(version, url, digest) of a newer .rpm, or None."""
-    version = release.get("tag_name", "")
     for a in release.get("assets", []):
-        if a["name"].endswith(".noarch.rpm") and a["browser_download_url"].startswith(PREFIX):
-            if number(version) > number(current):
-                return version, a["browser_download_url"], a.get("digest") or ""
+        # trust the version of the package itself, not the name of the tag
+        m = re.fullmatch(r"pkgmaster-([\d.]+)-\d+\.noarch\.rpm", a["name"])
+        if m and a["browser_download_url"].startswith(PREFIX) and number(m[1]) > number(current):
+            return "v" + m[1], a["browser_download_url"], a.get("digest") or ""
     return None
 
 def latest():

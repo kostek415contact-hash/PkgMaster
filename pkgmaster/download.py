@@ -3,6 +3,7 @@ from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QHeaderView, QLabel, QLi
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 from .catalog import install_command, search
 from .i18n import tr
+from .icons import icon
 
 class Search(QThread):
     done = pyqtSignal(list, list)
@@ -60,6 +61,7 @@ class Download(QWidget):
         for r, (name, source, size, origin, summary) in enumerate(rows):
             for c, text in enumerate((name, f"{source} ({origin})", f"{size / 1e6:.1f} MB" if size else "—", summary)):
                 self.table.setItem(r, c, QTableWidgetItem(text))
+            self.table.item(r, 0).setIcon(icon(name))
             self.table.item(r, 0).setData(Qt.ItemDataRole.UserRole, (name, source, origin))
         self.table.resizeColumnToContents(0)
         text = tr("results", len(rows))

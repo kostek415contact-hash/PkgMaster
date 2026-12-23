@@ -27,6 +27,14 @@ QProgressBar{background:#31363b;border:0;border-radius:6px;height:14px;text-alig
 QProgressBar::chunk{background:#3daee9;border-radius:6px}
 QCheckBox::indicator,QTableWidget::indicator,QListWidget::indicator{width:16px;height:16px;border:1px solid #a1a9b1;border-radius:4px}
 QCheckBox::indicator:checked,QTableWidget::indicator:checked,QListWidget::indicator:checked{background:#3daee9;border-color:#3daee9}
+QFrame#card,QGroupBox{background:#202326;border:1px solid #31363b;border-radius:12px}
+QFrame#card QLabel,QGroupBox QLabel,QGroupBox QCheckBox{background:transparent}
+QFrame#card{padding:8px}
+QGroupBox{margin-top:30px;padding:14px 10px 10px}
+QGroupBox::title{subcontrol-origin:margin;subcontrol-position:top left;left:6px;top:6px;font-weight:600}
+QLabel#title{font-size:16px;font-weight:600}
+QLabel#heading{font-size:20px;font-weight:600}
+QLabel#hint{color:#a1a9b1;font-size:13px}
 QLabel#details{background:#202326;border-left:1px solid #31363b;padding:18px}
 """
 
