@@ -1,4 +1,8 @@
 # Changelog
+## 0.22.0
+- System settings: default programs, power mode, screen, windows/effects, input, files, icon and pointer themes, computer info.
+- Grouped sidebar, settings panels, start page tiles.
+
 ## 0.21.0
 - Operations page rebuilt: rows with state and progress, statistics, log behind a button.
 - Start page, old/new versions and security marks, restart notice, tray update actions.

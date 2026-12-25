@@ -44,7 +44,7 @@ class InstalledPage(QWidget):
         self.side.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.build_table()
         self.details = QLabel(objectName="details", wordWrap=True)
-        self.details.setFixedWidth(280)
+        self.details.setFixedWidth(260)
         self.details.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.details.setTextFormat(Qt.TextFormat.RichText)
         self.status = QLabel(objectName="hint")
@@ -85,7 +85,7 @@ class InstalledPage(QWidget):
         self.table.setModel(self.model)
         theme.setup_table(self.table)
         head = self.table.horizontalHeader()
-        for column, width in ((1, 90), (2, 100), (3, 120), (4, 130), (5, 110)):
+        for column, width in ((1, 70), (2, 90), (3, 100), (4, 115), (5, 80)):
             self.table.setColumnWidth(column, width)
         head.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         head.setSortIndicator(0, Qt.SortOrder.AscendingOrder)

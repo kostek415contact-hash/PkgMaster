@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import QListView, QStyle, QStyledItemDelegate
 from . import theme
 from .icons import own
 
-HEIGHT, WIDTH = 132, 340
+HEIGHT, WIDTH = 132, 300
 
 @dataclass
 class Card:

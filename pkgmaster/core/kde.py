@@ -11,7 +11,8 @@ SETTINGS = (("k_single", "kdeglobals", "KDE", "SingleClick", "false", "true", "f
             ("k_logout", "ksmserverrc", "General", "confirmLogout", "true", "true", "false"),
             ("k_session", "ksmserverrc", "General", "loginMode", "restorePreviousLogout", "restorePreviousLogout", "emptySession"))
 FILES = ("kdeglobals", "kwinrc", "kglobalshortcutsrc", "plasma-org.kde.plasma.desktop-appletsrc",
-         "plasmashellrc", "dolphinrc", "konsolerc", "baloofilerc", "kxkbrc")
+         "plasmashellrc", "dolphinrc", "konsolerc", "baloofilerc", "kxkbrc",
+         "kscreenlockerrc", "kcminputrc", "klipperrc", "kiorc", "klaunchrc", "ksplashrc", "mimeapps.list")
 
 def available():
     return bool(shutil.which("kreadconfig6") and shutil.which("kwriteconfig6"))

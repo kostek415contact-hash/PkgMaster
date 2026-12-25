@@ -113,7 +113,7 @@ QPushButton:hover{background:#2d2d2d}
 QPushButton:disabled{color:#666666;border-color:#2c2c2c}
 QPushButton#primary{background:#6f8fb0;border-color:#6f8fb0;color:#111418;font-weight:600}
 QPushButton#primary:disabled{background:#3a4654;border-color:#3a4654;color:#8b95a1}
-QPushButton#nav{border:0;border-radius:10px;text-align:left;padding:9px 10px;background:transparent}
+QPushButton#nav{border:0;border-radius:10px;text-align:left;padding:6px 10px;background:transparent}
 QPushButton#nav:hover{background:#2d2d2d}
 QPushButton#nav:checked{background:#2f3a46;font-weight:600}
 QLineEdit,QSpinBox,QComboBox,QPlainTextEdit,QTextBrowser{background:#222222;border:1px solid #353535;border-radius:8px;padding:6px 8px;selection-background-color:#3d5873}
@@ -169,6 +169,13 @@ QListWidget#steps{background:transparent;border:0;outline:0}
 QProgressBar#big{max-height:10px;border-radius:5px}
 QProgressBar#big::chunk{border-radius:5px}
 QLabel#huge{font-size:22px;font-weight:600}
+QFrame#panel,QFrame#tile{background:#232323;border:1px solid #2b2b2b;border-radius:16px}
+QFrame#panel QWidget,QFrame#tile QWidget{background:#232323}
+QFrame#panel QComboBox,QFrame#panel QLineEdit,QFrame#panel QPushButton{background:#2f2f2f}
+QFrame#panel QPushButton#primary{background:#6f8fb0}
+QFrame#panel QPushButton#info{background:transparent}
+QLabel#navgroup{color:#6b6b6b;font-size:11px;font-weight:600;padding:7px 10px 1px}
+QLabel#number{font-size:30px;font-weight:700}
 QFrame#banner{border:1px solid #e3c58a;border-radius:14px}
 QFrame#setnav,QFrame#setnav QWidget{background:#212121}
 QFrame#setnav{border-radius:16px}

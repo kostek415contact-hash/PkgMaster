@@ -8,7 +8,7 @@ from .. import root, tasks
 from ..rows import Combo, SettingRow, Sections, Switch
 from ..inline import InlineBar
 from ..store import jobs, settings
-from . import appearance, system
+from . import appearance, desktop, system
 
 def buttons(*pairs):
     """A row of buttons: (translation key, action)."""
@@ -35,10 +35,16 @@ class SettingsPage(Sections):
         appearance.build(self.add(tr("look"), "profile", tr("h_program")))
         self.update_box = system.SelfUpdate()
         self.add(tr("s_update"), "update").addWidget(self.update_box)
+        self.add_group(tr("g_computer"))
+        desktop.about_computer(self.add(tr("x_about"), "help"))
+        desktop.default_programs(self.add(tr("x_defaults"), "globe", tr("h_system")))
+        desktop.kde_sections(self)
         self.add_group(tr("g_system"))
-        self.kde(self.add(tr("kde"), "tool", tr("h_system")))
-        system.kde_themes(self.add(tr("themes"), "globe", tr("h_system")))
-        system.auto_update(self.add(tr("auto"), "history", tr("h_system")))
+        self.kde(self.add(tr("kde_basic"), "tool", tr("h_system")))
+        themes = self.add(tr("themes"), "globe", tr("h_system"))
+        system.kde_themes(themes)
+        desktop.icon_themes(themes)
+        system.auto_update(self.add(tr("auto"), "update", tr("h_system")))
         self.moving(self.add(tr("move"), "box", tr("h_system")))
 
     # ---- this program ----

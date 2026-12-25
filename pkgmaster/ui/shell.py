@@ -37,7 +37,7 @@ class Shell(QWidget):
         row.addWidget(side)
         row.addLayout(main, 1)
 
-    def addTab(self, page, text, picture, extra=None):
+    def addTab(self, page, text, picture, extra=None, section=None):
         """`extra` is a widget shown under the navigation while this page is open."""
         index = self.pages.addWidget(page)
         button = QPushButton("  " + text, objectName="nav", checkable=True)
@@ -46,6 +46,8 @@ class Shell(QWidget):
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.clicked.connect(lambda _=False, i=index: self.setCurrentIndex(i))
         self.group.addButton(button)
+        if section is not None:             # a heading before the first button of a group
+            self.nav.addWidget(QLabel(section.upper(), objectName="navgroup"))
         self.nav.addWidget(button)
         self.buttons.append(button)
         self.extras.append(extra)

@@ -43,18 +43,18 @@ class MainWindow(Shell):
         desktop.setup(self, self.installed, self.download, self.operations, self.busy)
 
     def add_pages(self):
-        for page, title, picture, extra in (
-                (self.home, "home", "home", None),
-                (self.installed, "installed", "list", self.installed.side),
-                (self.download, "download", "download", None),
-                (self.operations, "operations", "play", None),
-                (self.maintenance, "maintenance", "tool", None),
-                (self.settings, "settings", "settings", None),
-                (self.profiles, "profiles", "profile", None),
-                (self.external, "x_tab", "globe", None),
-                (self.history, "history", "history", None),
-                (self.help, "help", "help", None)):
-            self.addTab(page, tr(title), picture, extra)
+        for page, title, picture, extra, section in (
+                (self.home, "home", "home", None, None),
+                (self.installed, "installed", "list", self.installed.side, "nav_programs"),
+                (self.download, "download", "download", None, None),
+                (self.profiles, "profiles", "profile", None, None),
+                (self.external, "x_tab", "globe", None, None),
+                (self.maintenance, "maintenance", "tool", None, "nav_system"),
+                (self.operations, "operations", "play", None, None),
+                (self.history, "history", "history", None, None),
+                (self.settings, "settings", "settings", None, "nav_program"),
+                (self.help, "help", "help", None, None)):
+            self.addTab(page, tr(title), picture, extra, section and tr(section))
         self.add_overlay(self.wizard)
 
     def connect_pages(self):

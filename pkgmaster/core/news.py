@@ -20,6 +20,12 @@ GUIDE = (
 )
 
 NEWS = (
+    ("0.22.0", (
+        ("Many more system settings: default programs, power, screen lock, windows, effects, input, files, icons.",
+         "Dużo więcej ustawień systemu: domyślne programy, zasilanie, blokada ekranu, okna, efekty, mysz, pliki, ikony."),
+        ("A section about this computer.", "Sekcja „O komputerze”."),
+        ("Grouped menu, settings in panels, tiles on the start page.", "Pogrupowane menu, ustawienia w panelach, kafelki na stronie Start."),
+    )),
     ("0.21.0", (
         ("New look of the operations page: a list with progress instead of a console. The log is under a button.",
          "Nowy wygląd operacji: lista z postępem zamiast konsoli. Dziennik jest pod przyciskiem."),

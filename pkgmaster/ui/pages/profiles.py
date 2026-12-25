@@ -6,6 +6,7 @@ from ...core.commands import FLATHUB, HELPER
 from ...i18n import tr
 from ..cards import Card, CardList
 from ..details import Details
+from ..flow import Flow
 from ..icons import icon
 from ..inline import InlineBar
 
@@ -33,18 +34,16 @@ class ProfilesPage(QWidget):
         self.title = QLabel(objectName="heading")
         right.addWidget(self.title)
         right.addWidget(QLabel(tr("welcome"), objectName="hint", wordWrap=True))
-        sources = QHBoxLayout()
+        sources = Flow()
         for key, command in (("rpmfusion", [*HELPER, "run", "rpmfusion"]), ("flathub", FLATHUB)):
             self.button(sources, key, "list-add", lambda k=key, c=command: self.task.emit(k, None, [list(c)]))
-        sources.addStretch()
         self.button(sources, "p_base", "edit-undo", self.base)
         self.button(sources, "p_all", "edit-select-all", lambda: self.mark(True))
         self.button(sources, "p_none", "edit-select-none", lambda: self.mark(False))
         right.addLayout(sources)
         self.ask = InlineBar()
         right.addWidget(self.ask)
-        self.filters = QHBoxLayout()
-        self.filters.setSpacing(6)
+        self.filters = Flow()
         right.addLayout(self.filters)
         self.group, self.every = "", []
         self.cards = CardList()
@@ -52,15 +51,15 @@ class ProfilesPage(QWidget):
         self.details = Details()
         right.addWidget(self.details)
         self.cards.opened.connect(lambda c: self.details.show_program(c.name, c.data[0], c.title, c.text))
-        foot = QHBoxLayout()
+        bottom, foot = QHBoxLayout(), Flow()
         self.button(foot, "p_add", "list-add", self.add)
         self.button(foot, "p_remove", "list-remove", self.remove)
         self.button(foot, "p_export", "document-export", self.export)
         self.drop = self.button(foot, "p_delete", "edit-delete", self.delete)
-        foot.addStretch()
-        self.go = self.button(foot, "p_apply", "download", self.apply)
+        bottom.addLayout(foot, 1)
+        self.go = self.button(bottom, "p_apply", "download", self.apply)
         self.go.setObjectName("primary")
-        right.addLayout(foot)
+        right.addLayout(bottom)
         self.list.currentRowChanged.connect(self.show_profile)
         self.cards.ticked.connect(self.count)
         self.reload()
@@ -139,7 +138,6 @@ class ProfilesPage(QWidget):
             button.setAutoExclusive(True)
             button.clicked.connect(lambda _, n=name: self.choose_group(n))
             self.filters.addWidget(button)
-        self.filters.addStretch()
 
     def choose_group(self, name):
         self.group = name
