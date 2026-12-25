@@ -1,4 +1,11 @@
 # Changelog
+## 0.17.0
+
+- New look matching Grafit: graphite theme, muted blue, sidebar navigation, rounded cards, on/off switches, line icons, new application icon.
+- The installed list is much faster: only visible rows are drawn, search and sorting react at once.
+- Scanning runs the package tools side by side.
+- Settings no longer wait for KDE and systemd; applying a theme or wallpaper does not freeze the window.
+
 ## 0.16.0
 - Settings split into program and system, descriptions for repositories and services
 - Profiles with names and descriptions, first-start assistant, restart after self-update

@@ -2,7 +2,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QIcon
 from PyQt6.QtWidgets import (QFileDialog, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QListWidget,
     QListWidgetItem, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
-from . import about, profiles
+from . import about, profiles, theme
 from .icons import icon, index
 from .i18n import tr
 from .ops import HELPER
@@ -47,7 +47,8 @@ class Profiles(QWidget):
         head.setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)
         self.table.setColumnWidth(0, 250)
         self.table.verticalHeader().hide()
-        self.table.verticalHeader().setDefaultSectionSize(40)
+        self.table.verticalHeader().setDefaultSectionSize(42)
+        self.table.setVerticalScrollMode(QTableWidget.ScrollMode.ScrollPerPixel)
         self.table.setShowGrid(False)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -108,7 +109,7 @@ class Profiles(QWidget):
             self.table.setItem(r, 0, first)
             first.setToolTip(program)
             state = QTableWidgetItem(tr("p_have" if there else "p_lack"))
-            state.setForeground(QColor("#2ecc71" if there else "#f6a723"))
+            state.setForeground(QColor(theme.shade("#8fb89a" if there else "#e3c58a")))
             for column, item in ((1, QTableWidgetItem(text)), (2, QTableWidgetItem(source)), (3, state)):
                 self.table.setItem(r, column, item)
         self.table.blockSignals(False)

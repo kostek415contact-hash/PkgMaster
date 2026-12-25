@@ -2,13 +2,14 @@ import os, subprocess, sys
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtGui import QIcon
 from PyQt6.QtCore import QTimer, QSettings, Qt, QThread, pyqtSignal
-from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
-    QListWidgetItem, QMenu, QScrollArea, QMessageBox, QFileDialog, QTabWidget, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+    QListWidgetItem, QMenu, QScrollArea, QMessageBox, QFileDialog, QPushButton, QTableView, QVBoxLayout, QWidget)
 from .catalog import export_script
 from .download import Download
 from .i18n import tr
-from . import __version__, cache, desktop, icons, theme
+from . import __version__, cache, desktop, theme
+from .model import PackageModel
+from .shell import Shell
 from .wizard import Wizard
 from .scanner import run
 from .history import duplicates
@@ -20,18 +21,6 @@ from .external_view import External
 from .ops import Operations
 from .scanner import scan_all
 
-COLORS = {"system": "#c4cad0", "unneeded": "#ffc65c", "optional": "#6cc4f0", "mine": "#6fe0a0",
-          "used": "#6fe0a0", "unused": "#ffc65c"}
-
-class Item(QTableWidgetItem):
-    def __init__(self, text, key=None, color=None):
-        super().__init__(text)
-        self.key = text.lower() if key is None else key
-        if color in COLORS:
-            self.setForeground(QColor(COLORS[color]))
-    def __lt__(self, other):
-        return self.key < other.key
-
 class Scan(QThread):
     step = pyqtSignal(str)
     done = pyqtSignal(list)
@@ -42,22 +31,25 @@ class Window(QWidget):
     remove = pyqtSignal(str, list, list)
     def __init__(self, autoscan=True):
         super().__init__()
-        self.setWindowTitle(tr("title"))
-        self.resize(1200, 750)
-        self.packages = []
-        self.search = QLineEdit(placeholderText=tr("search"))
-        self.side = QListWidget()
-        self.side.setFixedWidth(260)
+        self.packages, self.doubles = [], set()
+        self.search = QLineEdit(placeholderText=tr("search"), objectName="pill", clearButtonEnabled=True)
+        self.side = QListWidget()               # categories, shown in the main sidebar
         self.side.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.table = QTableWidget(0, 6)
-        self.table.setHorizontalHeaderLabels([tr(k) for k in ("name", "source", "size", "category", "rating", "hardware")])
-        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.model = PackageModel()
+        self.table = QTableView()
+        self.table.setModel(self.model)
         self.table.verticalHeader().hide()
-        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.status = QLabel()
+        self.table.setEditTriggers(QTableView.EditTrigger.NoEditTriggers)
+        head = self.table.horizontalHeader()
+        for column, width in enumerate((0, 90, 100, 120, 130, 110)):
+            if column:
+                self.table.setColumnWidth(column, width)
+        head.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        head.setSortIndicator(0, Qt.SortOrder.AscendingOrder)
+        self.table.setSortingEnabled(True)
+        self.status = QLabel(objectName="hint")
         self.button = QPushButton(tr("delete"), enabled=False)
         row = self.middle = QHBoxLayout()
-        row.addWidget(self.side)
         row.addWidget(self.table, 1)
         foot = QHBoxLayout()
         foot.addWidget(self.status, 1)
@@ -66,12 +58,14 @@ class Window(QWidget):
         foot.addWidget(self.export_button)
         foot.addWidget(self.button)
         box = QVBoxLayout(self)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(10)
         box.addWidget(self.search)
         box.addLayout(row)
         box.addLayout(foot)
         self.search.textChanged.connect(self.filter)
         self.side.currentRowChanged.connect(self.filter)
-        self.table.itemChanged.connect(self.selection)
+        self.model.dataChanged.connect(lambda *_: self.selection())
         self.button.clicked.connect(self.ask_remove)
         self.scan = Scan()
         self.scan.step.connect(lambda s: self.status.setText(tr("scanning", s)))
@@ -84,31 +78,12 @@ class Window(QWidget):
 
     def fill(self, packages):
         if packages == self.packages and packages:
-            self.status.setText(tr("count", len(packages), len(packages)))
+            self.filter()
             return
         cache.save(packages)
         self.packages = packages
         self.doubles = duplicates(packages)
         self.export_button.setEnabled(bool(packages))
-        self.table.blockSignals(True)
-        self.table.setSortingEnabled(False)
-        self.table.setRowCount(len(packages))
-        for row, p in enumerate(packages):
-            rating = "mine" if p.mine and p.rating == "unrated" else p.rating
-            cells = [Item(p.name), Item(p.source), Item(f"{p.size / 1e6:.1f} MB" if p.size else "—", p.size),
-                     Item(tr(p.category)), Item(tr(rating), color=rating),
-                     Item(tr(p.hardware) if p.hardware else "", color=p.hardware)]
-            cells[0].setToolTip(p.summary)
-            cells[0].setIcon(icons.icon(p.name, p.category))
-            cells[0].setData(Qt.ItemDataRole.UserRole, p)
-            # only RPMs that are not protected can be picked for a removal preview
-            if p.rating != "system" and (p.source == "rpm" or (p.source == "flatpak" and p.category == "app")):
-                cells[0].setCheckState(Qt.CheckState.Unchecked)
-            for col, cell in enumerate(cells):
-                self.table.setItem(row, col, cell)
-        self.table.setSortingEnabled(True)
-        self.table.sortByColumn(0, Qt.SortOrder.AscendingOrder)
-        self.table.blockSignals(False)
         previous = self.side.currentItem()
         previous = previous.data(Qt.ItemDataRole.UserRole) if previous else "app"
         self.side.blockSignals(True)
@@ -123,9 +98,11 @@ class Window(QWidget):
                 item.setData(Qt.ItemDataRole.UserRole, key)
                 if key == previous:
                     select = self.side.count() - 1
-        self.side.blockSignals(False)
         self.side.setCurrentRow(select)
+        self.side.blockSignals(False)
+        self.model.load(packages)
         self.filter()
+        self.button.setEnabled(bool(self.model.picked))
 
     def matches(self, p, key):
         if key == "flatpak":
@@ -134,15 +111,11 @@ class Window(QWidget):
             return (p.source, p.name) in self.doubles
         return key == "all" or (p.mine if key == "mine" else p.category == key)
 
-    def filter(self):
-        item, text, shown = self.side.currentItem(), self.search.text().lower(), 0
+    def filter(self, *_):
+        item, text = self.side.currentItem(), self.search.text().lower()
         key = item.data(Qt.ItemDataRole.UserRole) if item else "all"
-        for row in range(self.table.rowCount()):
-            p = self.table.item(row, 0).data(Qt.ItemDataRole.UserRole)
-            visible = text in p.name.lower() and self.matches(p, key)
-            self.table.setRowHidden(row, not visible)
-            shown += visible
-        self.status.setText(tr("count", shown, self.table.rowCount()))
+        self.model.filter(lambda p: text in p.name.lower() and self.matches(p, key))
+        self.status.setText(tr("count", self.model.rowCount(), len(self.packages)))
 
     def export(self):
         path, _ = QFileDialog.getSaveFileName(self, tr("export"), "programs.sh", "Shell (*.sh)")
@@ -166,8 +139,7 @@ class Window(QWidget):
             self.scan.start()
 
     def checked(self):
-        cells = (self.table.item(r, 0) for r in range(self.table.rowCount()))
-        return [c.data(Qt.ItemDataRole.UserRole) for c in cells if c.checkState() == Qt.CheckState.Checked]
+        return self.model.checked()
 
     def selection(self):
         picked = self.checked()
@@ -188,8 +160,9 @@ def main():
     QLocalServer.removeServer(name)
     server = QLocalServer(app)
     server.listen(name)
+    app.setStyleSheet(theme.style())     # before the widgets exist, so they are styled once
     window, download = Window(), Download()
-    class Tabs(QTabWidget):          # "outside" is bound before any close
+    class Main(Shell):          # "outside" is bound before any close
         def closeEvent(self, event):
             # never kill a running package transaction
             if desktop.keep_in_tray():
@@ -202,17 +175,18 @@ def main():
                 QApplication.quit()
 
     operations = Operations()
-    tabs = Tabs()
-    tabs.addTab(window, tr("installed"))
-    tabs.addTab(download, tr("download"))
-    tabs.addTab(operations, tr("operations"))
+    tabs = Main()
+    tabs.brand.setText(tr("title"))
+    tabs.addTab(window, tr("installed"), "list", window.side)
+    tabs.addTab(download, tr("download"), "download")
+    tabs.addTab(operations, tr("operations"), "play")
     def plan(*request):
         operations.plan(*request)
         tabs.setCurrentWidget(operations)
     window.remove.connect(plan)
     download.install.connect(plan)
     care = Maintenance()
-    tabs.addTab(theme.with_sidebar(care, [care.tabText(i) for i in range(care.count())]), tr("maintenance"))
+    tabs.addTab(care, tr("maintenance"), "tool")
     def task(*request):
         operations.task(*request)
         tabs.setCurrentWidget(operations)
@@ -221,11 +195,11 @@ def main():
     prefs = Settings()
     scroll = QScrollArea(widgetResizable=True)
     scroll.setWidget(prefs)
-    tabs.addTab(scroll, tr("settings"))
+    tabs.addTab(scroll, tr("settings"), "settings")
     prefs.update_box.install.connect(task)
     prefs.update_box.found.connect(lambda: tabs.setTabText(tabs.indexOf(scroll), "● " + tr("settings")))
     sets = Profiles(lambda: window.packages)
-    tabs.addTab(sets, tr("profiles"))
+    tabs.addTab(sets, tr("profiles"), "profile")
     sets.install.connect(plan)
     sets.task.connect(task)
     window.scan.done.connect(lambda *_: sets.refresh())
@@ -250,33 +224,26 @@ def main():
     if not background and not store.value("wizard_done", False, type=bool):
         QTimer.singleShot(1500, assistant)
     outside = External()
-    tabs.addTab(outside, tr("x_tab"))
+    tabs.addTab(outside, tr("x_tab"), "globe")
     outside.changed.connect(window.rescan)
     past = History()
-    tabs.addTab(past, tr("history"))
+    tabs.addTab(past, tr("history"), "history")
     past.undo.connect(plan)
     operations.changed.connect(past.refresh)
     operations.changed.connect(window.rescan)
     theme.decorate(window, download, operations, outside)
-    app.setStyleSheet(theme.style())
-    for index, name in enumerate(("view-list-details", "download", "system-run", "tools", "configure",
-                                  "bookmarks", "internet-web-browser", "view-history")):
-        tabs.setTabIcon(index, QIcon.fromTheme(name))
-    for button, name in ((window.button, "edit-delete"), (window.export_button, "document-save"),
-                         (download.apply, "download"), (download.copy, "edit-copy"), (download.go, "search"),
-                         (operations.confirm, "dialog-ok-apply"), (operations.cancel, "dialog-cancel")):
-        button.setIcon(QIcon.fromTheme(name))
     window.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
     def menu(pos):
-        cell = window.table.item(window.table.rowAt(pos.y()), 0)
-        if not cell:
+        index = window.table.indexAt(pos)
+        if not index.isValid():
             return
+        name = index.data(Qt.ItemDataRole.UserRole).name
         def find():
-            download.field.setText(cell.text())
+            download.field.setText(name)
             tabs.setCurrentWidget(download)
             download.start()
         popup = QMenu(tabs)
-        popup.addAction(QIcon.fromTheme("edit-copy"), tr("copy_name"), lambda: app.clipboard().setText(cell.text()))
+        popup.addAction(QIcon.fromTheme("edit-copy"), tr("copy_name"), lambda: app.clipboard().setText(name))
         popup.addAction(QIcon.fromTheme("search"), tr("find_online"), find)
         popup.exec(window.table.viewport().mapToGlobal(pos))
     window.table.customContextMenuRequested.connect(menu)

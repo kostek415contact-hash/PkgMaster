@@ -23,7 +23,7 @@ class External(QWidget):
         super().__init__()
         self.job, self.folder, self.script, self.blocked = None, None, None, True
         box = QVBoxLayout(self)
-        box.addWidget(QLabel(tr("x_title"), objectName="heading"))
+        box.addWidget(QLabel(tr("x_title"), objectName="title"))
         box.addWidget(QLabel(tr("x_steps"), objectName="hint", wordWrap=True))
         top = QHBoxLayout()
         self.url = QLineEdit(placeholderText="https://github.com/owner/project")
@@ -60,6 +60,7 @@ class External(QWidget):
         foot.addLayout(extra)
         foot.addLayout(last)
         box.addWidget(self.runner)
+        box.addStretch()        # keeps the form at the top while there is nothing to show
         self.analyze.clicked.connect(self.start_analysis)
         self.url.returnPressed.connect(self.start_analysis)
         self.url.textChanged.connect(self.clear)

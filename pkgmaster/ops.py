@@ -47,7 +47,7 @@ class Operations(QWidget):
         self.title = QLabel(tr("idle"))
         self.info = QLabel()
         self.bar = QProgressBar()
-        self.log = QPlainTextEdit(readOnly=True)
+        self.log = QPlainTextEdit(readOnly=True, objectName="term")
         self.log.setMaximumBlockCount(1500)     # an unbounded log makes the window stutter
         self.pending, self.heard = "", 0.0
         self.timer = QTimer(self, interval=300)

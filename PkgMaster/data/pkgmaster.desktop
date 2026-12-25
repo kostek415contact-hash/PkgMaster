@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=PackageMaster
-Name[pl]=PakietMistrz
-Comment=Browse installed packages
-Comment[pl]=Przeglądaj zainstalowane pakiety
-Exec=pkgmaster
-Icon=pkgmaster
-Categories=System;

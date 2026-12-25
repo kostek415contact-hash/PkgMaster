@@ -1,12 +1,12 @@
 from PyQt6.QtCore import Qt, QProcess, QThread, pyqtSignal
-from PyQt6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QProgressBar, QPushButton, QTabWidget, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QProgressBar, QPushButton, QTabWidget, QVBoxLayout, QWidget
 from pathlib import Path
 from . import about
 from .icons import icon
 from . import maintenance as m, services as s
 from .i18n import tr
 from .ops import HELPER
-from .widgets import card
+from .widgets import Switch, card
 
 FLATPAK_UPDATE = ["flatpak", "update", "-y", "--noninteractive"]
 FLATPAK_UNUSED = ["flatpak", "uninstall", "--unused", "-y", "--noninteractive"]
@@ -27,14 +27,14 @@ class Maintenance(QTabWidget):
         grid = QGridLayout()
         box.addLayout(grid)
         for n, (key, icon, preview, commands) in enumerate((
-                ("m_upgrade", "system-software-update", [*HELPER, "preview", "upgrade"], [[*HELPER, "run", "upgrade"]]),
-                ("m_flatpak", "flatpak-discover", None, [FLATPAK_UPDATE]),
-                ("m_clean", "edit-clear-all", None, [[*HELPER, "run", "clean"]]),
-                ("m_orphans", "edit-delete", [*HELPER, "preview", "autoremove"], [[*HELPER, "run", "autoremove"]]),
-                ("m_unused", "package-x-generic", None, [FLATPAK_UNUSED]))):
+                ("m_upgrade", "update", [*HELPER, "preview", "upgrade"], [[*HELPER, "run", "upgrade"]]),
+                ("m_flatpak", "box", None, [FLATPAK_UPDATE]),
+                ("m_clean", "broom", None, [[*HELPER, "run", "clean"]]),
+                ("m_orphans", "trash", [*HELPER, "preview", "autoremove"], [[*HELPER, "run", "autoremove"]]),
+                ("m_unused", "box", None, [FLATPAK_UNUSED]))):
             act = lambda a=(key, preview, commands): self.request.emit(a[0], a[1], list(a[2]))
             grid.addWidget(card(icon, tr(key), tr("d" + key), tr("run"), act), n // 2, n % 2)
-        weekly = QCheckBox(tr("weekly"))
+        weekly = Switch(tr("weekly"))
         weekly.setChecked(s.scheduled())
         weekly.toggled.connect(s.schedule)
         box.addWidget(weekly)
@@ -45,7 +45,7 @@ class Maintenance(QTabWidget):
         layout = QVBoxLayout(repo_page)
         layout.addWidget(QLabel(tr("repo_hint")))
         layout.addWidget(self.repos)
-        self.technical = QCheckBox(tr("repo_all"))
+        self.technical = Switch(tr("repo_all"))
         self.technical.toggled.connect(lambda _: self.refresh())
         layout.addWidget(self.technical)
         self.addTab(tasks, tr("m_tasks"))
@@ -63,6 +63,8 @@ class Maintenance(QTabWidget):
         self.addTab(self.services, tr("m_services"))
         self.services.itemChanged.connect(self.toggle_service)
         self.repos.itemChanged.connect(self.toggle_repo)
+        for view in (self.repos, self.auto, self.disk, self.services):
+            view.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         self.change = QProcess(self)
         self.change.finished.connect(lambda *_: self.refresh())
         # measuring folders is slow disk work: only when the page is opened
@@ -108,7 +110,7 @@ class Maintenance(QTabWidget):
         self.disk.clear()
         for size, folder in usage:
             item = QListWidgetItem(self.disk)
-            line = QProgressBar(maximum=1000, value=int(1000 * size / usage[0][0]))
+            line = QProgressBar(objectName="disk", maximum=1000, value=int(1000 * size / usage[0][0]))
             line.setFormat(f"{folder.replace(str(Path.home()), '~')}   ·   {size / 1e9:.2f} GB")
             line.setFixedHeight(30)
             item.setSizeHint(line.sizeHint())

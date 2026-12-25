@@ -1,5 +1,6 @@
 """Read-only package detection. Nothing here changes the system."""
 import glob, os, re, subprocess
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -125,12 +126,17 @@ def scan_appimage(home=None):
     return result
 
 def scan_all(progress=lambda source: None):
-    result = []
-    for source, fn in (("rpm", scan_rpm), ("flatpak", scan_flatpak), ("snap", scan_snap), ("appimage", scan_appimage)):
-        progress(source)
-        result += fn()
+    """The slow tools run side by side; the whole scan takes about as long as the slowest one."""
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        jobs = {source: pool.submit(fn) for source, fn in
+                (("rpm", scan_rpm), ("flatpak", scan_flatpak), ("snap", scan_snap), ("appimage", scan_appimage))}
+        wanted = pool.submit(run, ["dnf", "-C", "repoquery", "--userinstalled", "--qf", "%{name}\n"])
+        result = []
+        for source, job in jobs.items():
+            progress(source)
+            result += job.result()
+        mine = set(wanted.result().split())
     found = devices()
-    mine = set(run(["dnf", "-C", "repoquery", "--userinstalled", "--qf", "%{name}\n"]).split())
     for p in result:
         if p.category == "driver":
             p.hardware = hardware_state(p.name, found)

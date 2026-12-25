@@ -2,12 +2,13 @@
 import re
 from PyQt6.QtCore import QPointF, QProcess, QSettings, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QPen, QPolygonF
-from PyQt6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFormLayout, QGroupBox, QLabel,
+from PyQt6.QtWidgets import (QApplication, QFileDialog, QFormLayout, QGroupBox, QLabel,
     QMessageBox, QPushButton, QWidget)
 from . import __version__, theme, updater
 from .external_view import Job
 from .i18n import tr
 from .scanner import run
+from .widgets import Combo
 
 class Chart(QWidget):
     def __init__(self):
@@ -43,9 +44,9 @@ def appearance():
     form = QFormLayout(group)
     store = QSettings("pkgmaster", "pkgmaster")
     for key, label, choices in (("mode", "mode", (("dark", tr("dark")), ("light", tr("light")))),
-                                ("accent", "accent", (("#3daee9", tr("blue")), ("#9b6cf0", tr("violet")),
-                                                      ("#2ecc71", tr("green")), ("#f67400", tr("orange"))))):
-        box = QComboBox()
+                                ("accent", "accent", tuple(zip(theme.ACCENTS, (tr("blue"), tr("violet"),
+                                                                               tr("green"), tr("orange")))))):
+        box = Combo()
         for value, text in choices:
             box.addItem(text, value)
         box.setCurrentIndex(max(0, box.findData(store.value(key, choices[0][0]))))
@@ -61,7 +62,7 @@ def kde_themes():
     form = QFormLayout(group)
     for label, tool, pattern in (("colors", "plasma-apply-colorscheme", r"^\s*\*\s+(\S+)"),
                                  ("global_theme", "plasma-apply-lookandfeel", r"^\s*(\S+)\s*$")):
-        box = QComboBox()
+        box = Combo()
         box.addItem(tr("choose"))
         box.setEnabled(False)
         def load(t=tool, p=pattern):
@@ -84,14 +85,14 @@ def kde_themes():
         QApplication.instance().aboutToQuit.connect(job.wait)
         def apply(index, b=box, t=tool):
             if index > 0:
-                run([t, b.currentText()] if "color" in t else [t, "-a", b.currentText()])
+                QProcess.startDetached(t, [b.currentText()] if "color" in t else ["-a", b.currentText()])
         box.activated.connect(apply)
         form.addRow(tr(label), box)
     wall = QPushButton(tr("wallpaper"))
     def pick():
         path, _ = QFileDialog.getOpenFileName(group, tr("wallpaper"), "", "Images (*.png *.jpg *.jpeg *.webp)")
         if path:
-            run(["plasma-apply-wallpaperimage", path])
+            QProcess.startDetached("plasma-apply-wallpaperimage", [path])
     wall.clicked.connect(pick)
     form.addRow(wall)
     return group
@@ -99,12 +100,22 @@ def kde_themes():
 def auto_update():
     group = QGroupBox(tr("auto"))
     form = QFormLayout(group)
-    box = QComboBox()
+    box = Combo()
     for value in ("off", "daily", "weekly"):
         box.addItem(tr("weekly_up" if value == "weekly" else value), value)
-    state = run(["systemctl", "show", "-p", "Description", "--value", "pkgmaster-autoupdate.timer"])
-    enabled = run(["systemctl", "is-enabled", "pkgmaster-autoupdate.timer"]).strip() == "enabled"
-    box.setCurrentIndex(box.findData("daily" if "daily" in state else "weekly") if enabled else 0)
+    def read():
+        state = run(["systemctl", "show", "-p", "Description", "--value", "pkgmaster-autoupdate.timer"])
+        enabled = run(["systemctl", "is-enabled", "pkgmaster-autoupdate.timer"]).strip() == "enabled"
+        return ("daily" if "daily" in state else "weekly") if enabled else "off"
+    box.setEnabled(False)
+    def show(value, error):
+        box.setCurrentIndex(max(0, box.findData(value)))
+        box.setEnabled(True)
+    job = Job(read)
+    job.setParent(group)
+    job.done.connect(show)
+    job.start()
+    QApplication.instance().aboutToQuit.connect(job.wait)
     process = QProcess(group)
     def apply(_):
         process.start("pkexec", ["/usr/libexec/pkgmaster-helper", "autoupdate", box.currentData()])
