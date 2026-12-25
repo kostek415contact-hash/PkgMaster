@@ -20,6 +20,14 @@ GUIDE = (
 )
 
 NEWS = (
+    ("0.23.0", (
+        ("Diagnostics page: health, boot time, report for help, Flatpak permissions, firmware, going back.",
+         "Strona Diagnostyka: stan systemu, czas startu, raport do pomocy, uprawnienia Flatpaków, firmware, cofanie zmian."),
+        ("Settings: monitor, sound, Bluetooth, network and firewall, shortcuts, desktops, computer name, time zone, boot menu, old kernels.",
+         "Ustawienia: monitor, dźwięk, Bluetooth, sieć i zapora, skróty, pulpity, nazwa komputera, strefa czasowa, menu startowe, stare jądra."),
+        ("Ctrl+K searches everything. Icons before installing. Smooth page changes.",
+         "Ctrl+K szuka wszędzie. Ikony przed instalacją. Płynne przejścia."),
+    )),
     ("0.22.0", (
         ("Many more system settings: default programs, power, screen lock, windows, effects, input, files, icons.",
          "Dużo więcej ustawień systemu: domyślne programy, zasilanie, blokada ekranu, okna, efekty, mysz, pliki, ikony."),

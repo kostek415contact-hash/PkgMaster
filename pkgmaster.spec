@@ -1,5 +1,5 @@
 Name:           pkgmaster
-Version:        0.22.0
+Version:        0.23.0
 Release:        1
 Summary:        Package manager helper for Fedora KDE
 License:        GPL-3.0-or-later
@@ -10,6 +10,8 @@ Requires:       python3-pyqt6
 Requires:       polkit
 Requires:       libnotify
 Requires:       git-core
+Recommends:     smartmontools
+Recommends:     fwupd
 
 %description
 Lists RPM, Flatpak, Snap and AppImage software. Installs and removes after confirmation.

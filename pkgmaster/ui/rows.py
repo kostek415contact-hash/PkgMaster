@@ -127,7 +127,7 @@ class SettingRow(QWidget):
         super().__init__(objectName="setrow")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)       # for the line under the row
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-        self.search_text = (title + " " + desc).casefold()
+        self.title, self.search_text = title, (title + " " + desc).casefold()
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 9, 0, 9)
         row.setSpacing(14)

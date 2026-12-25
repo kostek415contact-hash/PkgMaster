@@ -1,4 +1,5 @@
 """Program icons, taken from installed .desktop files and the icon theme."""
+import glob
 from functools import lru_cache
 from pathlib import Path
 from PyQt6.QtGui import QIcon
@@ -45,4 +46,20 @@ def own(name):
     found = index().get(name.lower(), name)
     if found.startswith("/"):
         return QIcon(found) if Path(found).exists() else QIcon()
-    return QIcon.fromTheme(found) if QIcon.hasThemeIcon(found) else QIcon()
+    if QIcon.hasThemeIcon(found):
+        return QIcon.fromTheme(found)
+    path = catalogue().get(name)
+    return QIcon(path) if path else QIcon()
+
+CATALOGUES = ("/var/lib/flatpak/appstream/*/*/active/icons/64x64", str(Path.home() / ".local/share/flatpak/appstream/*/*/active/icons/64x64"),
+              "/usr/share/swcatalog/icons/*/64x64", "/usr/share/swcatalog/icons/*/128x128")
+
+@lru_cache(maxsize=None)
+def catalogue(patterns=CATALOGUES):
+    """{package or Flatpak id: icon file}. Files are "<id>.png" (Flatpak) or "<package>_<component>.png" (Fedora)."""
+    result = {}
+    for pattern in patterns:
+        for folder in glob.glob(pattern):
+            for path in Path(folder).glob("*.png"):
+                result.setdefault(path.stem if "flatpak" in folder else path.stem.split("_", 1)[0], str(path))
+    return result

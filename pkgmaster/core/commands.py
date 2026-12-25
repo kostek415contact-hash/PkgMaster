@@ -121,6 +121,8 @@ def describe(command):
     """(translation key, argument) for a command, in place of the command line."""
     if command[:2] == HELPER:
         args = [a for a in command[2:] if not a.startswith("jobs=")]
+        if args[1:2] == ["rollback"]:
+            return "st_rollback", args[2]
         if args[:1] == ["snapshot"]:
             return "st_snapshot", ""
         verb = args[1] if len(args) > 1 else ""
@@ -133,6 +135,8 @@ def describe(command):
         if command[1] in ("install", "uninstall") and "--unused" not in command:
             return "st_install" if command[1] == "install" else "st_remove", command[-1]
         return "st_flatpak_update" if command[1] == "update" else "st_unused", ""
+    if command[0] == "fwupdmgr":
+        return "st_fw_" + command[1], ""
     return "st_self", ""
 
 def package_done(row, output):

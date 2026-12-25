@@ -24,6 +24,56 @@ def autoupdate(mode, base="/etc/systemd/system"):
                 "RandomizedDelaySec=15min\n\n[Install]\nWantedBy=timers.target\n")
     return ["enable", timer]
 
+HOSTNAME = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
+KERNEL_PARTS = ("kernel", "kernel-core", "kernel-modules", "kernel-modules-core", "kernel-modules-extra")
+
+def old_kernels(installed, running):
+    """installed: versions, newest installation first. Keeps the running and the newest one."""
+    return [v for v in installed[1:] if v != running]
+
+def kernel_packages():
+    """Package names with versions of the old kernels."""
+    def query(*args):
+        return subprocess.run(["/usr/bin/rpm", "-q", *args], capture_output=True, text=True, env=ENVIRONMENT).stdout
+    listed = [l.split()[0].removeprefix("kernel-core-") for l in query("kernel-core", "--last").splitlines()
+              if l.startswith("kernel-core-")]
+    old = set(old_kernels(listed, os.uname().release))
+    every = query("--qf", "%{NAME} %{VERSION}-%{RELEASE}.%{ARCH}\\n", *KERNEL_PARTS).splitlines()
+    return [f"{l.split()[0]}-{l.split()[1]}" for l in every if len(l.split()) == 2 and l.split()[1] in old]
+
+def grub_text(text, seconds):
+    line = f"GRUB_TIMEOUT={seconds}"
+    changed, count = re.subn(r"^GRUB_TIMEOUT=.*$", line, text, flags=re.M)
+    return changed if count else text.rstrip("\n") + "\n" + line + "\n"
+
+def grub_timeout(seconds, path="/etc/default/grub"):
+    """Change the menu time and rebuild grub.cfg; put the old file back if that fails."""
+    with open(path) as f:
+        before = f.read()
+    with open(path + ".pkgmaster.bak", "w") as f:
+        f.write(before)
+    with open(path, "w") as f:
+        f.write(grub_text(before, seconds))
+    code = subprocess.run(["/usr/sbin/grub2-mkconfig", "-o", "/boot/grub2/grub.cfg"], env=ENVIRONMENT,
+                          stdin=subprocess.DEVNULL).returncode
+    if code:
+        with open(path, "w") as f:
+            f.write(before)
+    return code
+
+def snapshot_timer(mode, base="/etc/systemd/system"):
+    """Write or remove the timer that makes snapshots. Returns systemctl arguments."""
+    timer = "pkgmaster-snapshot.timer"
+    if mode == "off":
+        return ["disable", "--now", timer]
+    with open(f"{base}/pkgmaster-snapshot.service", "w") as f:
+        f.write("[Service]\nType=oneshot\nExecStart=/usr/bin/snapper -c root create --cleanup-algorithm number "
+                "--description pkgmaster-auto\n")
+    with open(f"{base}/{timer}", "w") as f:
+        f.write(f"[Unit]\nDescription=PkgMaster {mode} snapshots\n\n[Timer]\nOnCalendar={mode}\nPersistent=true\n\n"
+                "[Install]\nWantedBy=timers.target\n")
+    return ["enable", timer]
+
 def build(argv):
     jobs = 5
     if argv and re.fullmatch(r"jobs=([1-9]|1[0-9]|20)", argv[0]):
@@ -39,6 +89,30 @@ def build(argv):
         return ["/usr/bin/dnf", f"--setopt=max_parallel_downloads={jobs}", "install", "-y", "--skip-unavailable", "--", *argv[2:]]
     if len(argv) > 2 and argv[:2] == ["preview", "setup"] and all(NAME.fullmatch(n) and not n.endswith(".rpm") for n in argv[2:]):
         return ["/usr/bin/dnf", "install", "--assumeno", "--skip-unavailable", "--", *argv[2:]]
+    if len(argv) == 2 and argv[0] == "hostname" and HOSTNAME.fullmatch(argv[1]):
+        return ["/usr/bin/hostnamectl", "set-hostname", argv[1]]
+    if (len(argv) == 2 and argv[0] == "timezone" and re.fullmatch(r"[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}", argv[1])
+            and os.path.isfile("/usr/share/zoneinfo/" + argv[1])):
+        return ["/usr/bin/timedatectl", "set-timezone", argv[1]]
+    if argv in (["preview", "kernels"], ["run", "kernels"]):
+        names = kernel_packages()
+        if not names:
+            return ["/usr/bin/echo", "Nothing to do."]
+        return ["/usr/bin/dnf", "remove", "--assumeno" if argv[0] == "preview" else "-y", "--", *names]
+    if len(argv) == 3 and argv[0] in ("preview", "run") and argv[1] == "rollback" and re.fullmatch(r"[1-9][0-9]{0,6}", argv[2]):
+        return ["/usr/bin/dnf", "history", "rollback", argv[2], "--assumeno" if argv[0] == "preview" else "-y"]
+    if argv == ["run", "snap-install"]:
+        return ["/usr/bin/dnf", "install", "-y", "snapper"]
+    if argv == ["run", "snap-setup"]:
+        return ["/usr/bin/snapper", "-c", "root", "create-config", "/"]
+    if argv == ["snapshots"]:
+        return ["/usr/bin/snapper", "--machine-readable", "csv", "-c", "root", "list", "--columns", "number,date,description"]
+    if len(argv) == 2 and argv[0] == "snap-delete" and re.fullmatch(r"[1-9][0-9]{0,6}", argv[1]):
+        return ["/usr/bin/snapper", "-c", "root", "delete", argv[1]]
+    if len(argv) == 2 and argv[0] == "smart" and re.fullmatch(r"/dev/(sd[a-z]|nvme[0-9]n[0-9])", argv[1]):
+        return ["/usr/sbin/smartctl", "-H", argv[1]]
+    if len(argv) == 2 and argv[0] == "firewall" and argv[1] in ("enable", "disable"):
+        return ["/usr/bin/systemctl", argv[1], "--now", "firewalld.service"]
     if argv == ["run", "flathub"]:
         return ["/usr/bin/flatpak", "remote-add", "--system", "--if-not-exists", "flathub",
                 "https://dl.flathub.org/repo/flathub.flatpakrepo"]
@@ -72,6 +146,17 @@ TIMERS = (["off"], ["daily"], ["weekly"])
 
 def execute(argv):
     """Run one allowed request with its output on our own stdout. Returns the exit code."""
+    if len(argv) == 2 and argv[0] == "grub-timeout" and re.fullmatch(r"[1-9]|[12][0-9]|30", argv[1]):
+        return grub_timeout(argv[1])
+    if argv[:1] == ["snap-timer"] and argv[1:] in TIMERS:
+        steps = [["daemon-reload"], snapshot_timer(argv[1])]
+        if argv[1] != "off":
+            steps.append(["restart", "pkgmaster-snapshot.timer"])
+        for step in steps:
+            code = subprocess.run(["/usr/bin/systemctl", *step], env=ENVIRONMENT, stdin=subprocess.DEVNULL).returncode
+            if code:
+                return code
+        return 0
     if argv[:1] == ["autoupdate"] and argv[1:] in TIMERS:
         steps = [["daemon-reload"], autoupdate(argv[1])]
         if argv[1] != "off":

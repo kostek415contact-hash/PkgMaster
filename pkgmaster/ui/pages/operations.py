@@ -4,6 +4,7 @@ from PyQt6.QtCore import QProcess, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QProgressBar, QPushButton,
     QVBoxLayout, QWidget)
 from ...core import history, machine
+from ...core.scanner import PROTECTED
 from ...core.scanner import run
 from ...core.commands import (FLATPAK_UPDATE, HELPER, blocked, commands, describe, package_done, problem, speed,
     speed_bytes, steps, summary, transaction)
@@ -250,6 +251,8 @@ class OperationsPage(QWidget):
         self.cancel.setEnabled(True)
         self.summarise()
         bad = blocked(self.output) if self.action == "remove" else []
+        if self.action == "rollback":       # going back must not take the desktop or the kernel away
+            bad = sorted(r["name"] for r in transaction(self.output) if r["kind"] == "remove" and PROTECTED.search(r["name"]))
         self.entry["affected"] = history.affected(self.output)
         if "Nothing to do" in self.output:
             self.title.setText(tr("nothing"))

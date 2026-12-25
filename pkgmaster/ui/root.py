@@ -119,3 +119,10 @@ def session():
 
 def submit(argv):
     return session().submit(argv)
+
+def ask(argv, then):
+    """Run one root request and call then(exit code, its output)."""
+    job, text = submit(argv), []
+    job.output.connect(text.append)
+    job.done.connect(lambda code: then(code, "".join(text)))
+    return job

@@ -3,7 +3,8 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QSlider
 from ...i18n import tr
 from .. import theme
-from ..rows import ColorRow, Combo, SettingRow
+from ..rows import ColorRow, Combo, SettingRow, Switch
+from ..store import settings
 
 SWATCHES = {"accent": ("#6f8fb0", "#4f97d8", "#7fa86b", "#e0313f", "#d9822b", "#a583c6"),
             "bg": ("#1a1a1a", "#000000", "#0e141d", "#0c1a12", "#18121d", "#f7f7f5"),
@@ -58,3 +59,8 @@ def build(column):
         line = column.itemAt(column.count() - 2 + index).widget()
         line.default(sliders[key].value, sliders[key].setValue, value, sliders[key].valueChanged)
     row.default(name.currentIndex, name.setCurrentIndex, 0, name.currentIndexChanged)
+
+    moving = Switch()
+    moving.setChecked(settings().value("animations", True, type=bool))
+    moving.toggled.connect(lambda on: settings().setValue("animations", on))
+    column.addWidget(SettingRow(tr("animations"), moving))

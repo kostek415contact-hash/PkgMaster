@@ -8,6 +8,7 @@ from ..i18n import tr
 from . import desktop, tasks
 from .shell import Shell
 from .store import settings
+from .pages.diagnostics import DiagnosticsPage
 from .pages.download import DownloadPage
 from .pages.external import ExternalPage
 from .pages.help import HelpPage
@@ -17,6 +18,7 @@ from .pages.installed import InstalledPage
 from .pages.maintenance import MaintenancePage
 from .pages.operations import OperationsPage
 from .pages.profiles import ProfilesPage
+from .pages.search import SearchPage, settings_entries
 from .pages.settings import SettingsPage
 from .pages.wizard import WizardPage
 
@@ -34,6 +36,8 @@ class MainWindow(Shell):
         self.external = ExternalPage()
         self.history = HistoryPage()
         self.help = HelpPage()
+        self.diagnostics = DiagnosticsPage()
+        self.finder = SearchPage(self.search_entries)
         self.wizard = WizardPage(lambda: self.installed.packages)
         self.setWindowTitle(tr("title"))
         self.brand.setText(tr("title"))
@@ -50,12 +54,14 @@ class MainWindow(Shell):
                 (self.profiles, "profiles", "profile", None, None),
                 (self.external, "x_tab", "globe", None, None),
                 (self.maintenance, "maintenance", "tool", None, "nav_system"),
+                (self.diagnostics, "diagnostics", "warn", None, None),
                 (self.operations, "operations", "play", None, None),
                 (self.history, "history", "history", None, None),
                 (self.settings, "settings", "settings", None, "nav_program"),
                 (self.help, "help", "help", None, None)):
             self.addTab(page, tr(title), picture, extra, section and tr(section))
         self.add_overlay(self.wizard)
+        self.add_overlay(self.finder)
 
     def connect_pages(self):
         for source in (self.installed.remove, self.download.install, self.profiles.install, self.history.undo):
@@ -67,6 +73,9 @@ class MainWindow(Shell):
         self.operations.updated.connect(self.restart)
         self.operations.changed.connect(self.home.refresh)
         self.home.request.connect(self.task)
+        self.settings.request.connect(self.task)
+        self.diagnostics.request.connect(self.task)
+        self.finder.closed.connect(lambda: self.setCurrentWidget(self.home))
         self.home.open.connect(self.go_to)
         self.external.changed.connect(self.installed.rescan)
         self.installed.loaded.connect(self.profiles.refresh)
@@ -98,6 +107,26 @@ class MainWindow(Shell):
     def show_imported(self):
         self.profiles.reload(tr("moved"))
         self.setCurrentWidget(self.profiles)
+
+    def find_anywhere(self):
+        self.finder.start()
+        self.show_overlay(self.finder, tr("search_title"))
+        self.finder.field.setFocus()
+
+    def search_entries(self):
+        entries = []
+        for index, button in enumerate(self.buttons):
+            title = button.text().strip().removeprefix("● ")
+            entries.append((title, tr("page"), lambda i=index: self.setCurrentIndex(i)))
+        for page, key in ((self.settings, "settings"), (self.diagnostics, "diagnostics")):
+            entries += settings_entries(self, page, tr(key))
+        for package in self.installed.packages:
+            if package.category == "app":
+                def go(name=package.name):
+                    self.setCurrentWidget(self.installed)
+                    self.installed.search.setText(name)
+                entries.append((package.name, tr("installed"), go))
+        return entries
 
     def go_to(self, place):
         if place == "profiles":

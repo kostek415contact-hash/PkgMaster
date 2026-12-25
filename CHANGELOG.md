@@ -1,4 +1,8 @@
 # Changelog
+## 0.23.0
+- Diagnostics page, hardware and network settings, boot menu and old kernels, snapshots, dnf history rollback.
+- Ctrl+K search, icons from the Flatpak and Fedora catalogues, page fade.
+
 ## 0.22.0
 - System settings: default programs, power mode, screen, windows/effects, input, files, icon and pointer themes, computer info.
 - Grouped sidebar, settings panels, start page tiles.

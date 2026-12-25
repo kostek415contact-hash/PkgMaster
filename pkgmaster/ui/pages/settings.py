@@ -1,35 +1,26 @@
 """Settings: sections for this program, and separately sections that change the computer and KDE."""
 import tarfile
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QPushButton, QWidget
+from PyQt6.QtWidgets import QFileDialog, QLabel
 from ...core import kde, maintenance, profiles, transfer
 from ...i18n import chosen, choose, tr
 from .. import root, tasks
 from ..rows import Combo, SettingRow, Sections, Switch
 from ..inline import InlineBar
+from ..parts import buttons
 from ..store import jobs, settings
-from . import appearance, desktop, system
-
-def buttons(*pairs):
-    """A row of buttons: (translation key, action)."""
-    holder = QWidget()
-    row = QHBoxLayout(holder)
-    row.setContentsMargins(0, 10, 0, 0)
-    for key, action in pairs:
-        button = QPushButton(tr(key))
-        button.clicked.connect(lambda _=False, f=action: f())
-        row.addWidget(button)
-    row.addStretch()
-    return holder
+from . import appearance, desktop, hardware, system
 
 class SettingsPage(Sections):
     wizard = pyqtSignal()
     restart = pyqtSignal()
     imported = pyqtSignal()
+    request = pyqtSignal(str, object, list)     # an operation to show and confirm
 
     def __init__(self, packages=lambda: ()):
         super().__init__()
         self.packages = packages
+        self.loaders = []
         self.add_group(tr("g_program"))
         self.general(self.add(tr("s_general"), "settings", tr("h_program")))
         appearance.build(self.add(tr("look"), "profile", tr("h_program")))
@@ -39,6 +30,7 @@ class SettingsPage(Sections):
         desktop.about_computer(self.add(tr("x_about"), "help"))
         desktop.default_programs(self.add(tr("x_defaults"), "globe", tr("h_system")))
         desktop.kde_sections(self)
+        hardware.sections(self)
         self.add_group(tr("g_system"))
         self.kde(self.add(tr("kde_basic"), "tool", tr("h_system")))
         themes = self.add(tr("themes"), "globe", tr("h_system"))
@@ -46,6 +38,16 @@ class SettingsPage(Sections):
         desktop.icon_themes(themes)
         system.auto_update(self.add(tr("auto"), "update", tr("h_system")))
         self.moving(self.add(tr("move"), "box", tr("h_system")))
+
+    def on_first_show(self, load):
+        """Reading monitors, devices and the like waits until the page is opened."""
+        self.loaders.append(load)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        loaders, self.loaders = self.loaders, []
+        for load in loaders:
+            load()
 
     # ---- this program ----
     def general(self, column):

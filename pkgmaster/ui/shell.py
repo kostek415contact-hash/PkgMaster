@@ -1,8 +1,9 @@
 """Main window: a sidebar with navigation (as in Grafit) next to the pages."""
-from PyQt6.QtCore import QSize, Qt, pyqtSignal
-from PyQt6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QPushButton, QStackedWidget,
-    QVBoxLayout, QWidget)
+from PyQt6.QtCore import QPropertyAnimation, QSize, Qt, pyqtSignal
+from PyQt6.QtWidgets import (QButtonGroup, QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QPushButton,
+    QStackedWidget, QVBoxLayout, QWidget)
 from .lineicons import icon
+from .store import settings
 
 class Shell(QWidget):
     """Behaves like the parts of QTabWidget the program uses, with the tabs on the left."""
@@ -60,6 +61,8 @@ class Shell(QWidget):
     def setCurrentIndex(self, index):
         if not 0 <= index < len(self.buttons):
             return
+        if index != self.pages.currentIndex():
+            self.fade()
         self.pages.setCurrentIndex(index)
         self.buttons[index].setChecked(True)
         self.heading.setText(self.buttons[index].text().strip().removeprefix("● "))
@@ -67,6 +70,24 @@ class Shell(QWidget):
             if extra:
                 extra.setVisible(number == index)
         self.currentChanged.emit(index)
+
+    def fade(self):
+        """A picture of the old page dissolves over the new one. The pages themselves are not touched."""
+        if not self.isVisible() or not settings().value("animations", True, type=bool):
+            return
+        old = QLabel(self)
+        old.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        old.setPixmap(self.pages.grab())
+        old.setGeometry(self.pages.geometry())
+        effect = QGraphicsOpacityEffect(old)
+        old.setGraphicsEffect(effect)
+        old.show()
+        motion = QPropertyAnimation(effect, b"opacity", old)
+        motion.setDuration(140)
+        motion.setStartValue(1.0)
+        motion.setEndValue(0.0)
+        motion.finished.connect(old.deleteLater)
+        motion.start()
 
     def add_overlay(self, page):
         """A page without its own button (the first start)."""

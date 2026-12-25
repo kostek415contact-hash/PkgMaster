@@ -16,8 +16,9 @@ Start **PkgMaster** from the application menu, or run `pkgmaster` (`--list`, `--
 | Installed | All packages, drivers matched to hardware, duplicates, removal with preview |
 | Download | Search dnf and Flatpak, install |
 | Operations | Preview, progress, speed chart, retry, preview-only mode, snapper snapshot |
+| Diagnostics | Health, boot time, report, Flatpak permissions, firmware, package rollback, snapshots |
 | Maintenance | Updates, cleanup, repositories, autostart, services, disk usage |
-| Settings | Program: parallel downloads, themes and own colours, language, self-update. System: KDE settings, themes and backup, automatic updates |
+| Settings | Program: parallel downloads, themes and own colours, language, self-update. System: KDE settings, themes and backup, automatic updates, monitor, sound, Bluetooth, network and firewall, boot menu, old kernels. Ctrl+K searches everything |
 | Help (F1) | Guide and list of changes |
 | Profiles | Built-in and own sets of programs and settings |
 | External | GitHub install scripts (shown before running) and AppImages |
@@ -26,7 +27,9 @@ Start **PkgMaster** from the application menu, or run `pkgmaster` (`--list`, `--
 ## Security
 - Root actions go through `/usr/libexec/pkgmaster-helper`, which accepts a fixed set of commands. One helper process serves the
   program until it is closed or idle for 30 minutes, so the password is asked once. Settings can require it every time.
-- Removals that touch system packages are blocked.
+- Removals that touch system packages are blocked, also when going back in package history.
+- The helper can also set the computer name, time zone and boot menu time, remove old kernels (never the running or newest one),
+  roll back dnf history, manage snapper snapshots, read disk health and switch the firewall. Values are checked before use.
 - External scripts are **not sandboxed**. Read them before running.
 - Automatic updates are off by default and run unattended once enabled.
 - Self-update installs the RPM from this repository's releases after you click and enter the password. The package is not GPG-signed.

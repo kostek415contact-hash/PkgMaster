@@ -1,7 +1,7 @@
 """Sections of the settings page that change KDE and the session."""
 from PyQt6.QtCore import QProcess
 from PyQt6.QtWidgets import QApplication, QLabel, QPushButton
-from ...core import desktop_settings as d, kde
+from ...core import desktop_settings as d, devices, kde
 from ...i18n import LANG, tr
 from .. import tasks
 from ..rows import Combo, SettingRow, Switch
@@ -56,6 +56,18 @@ def power(column):
     tasks.run(d.power, show)
     box.activated.connect(lambda _: d.set_power(box.currentData()))
 
+def virtual_desktops(page, column):
+    box = Combo()
+    box.addItems([str(n) for n in range(1, 11)])
+    box.setEnabled(False)
+    column.addWidget(SettingRow(tr("x_desktops"), box))
+    def show(number):
+        if number:
+            box.setCurrentIndex(min(number, 10) - 1)
+            box.setEnabled(True)
+    page.on_first_show(lambda: tasks.run(devices.desktops, show))
+    box.activated.connect(lambda i: tasks.run(lambda: devices.set_desktops(i + 1)))
+
 def kde_sections(page):
     """One section per group of ITEMS; values are read once, in the background."""
     controls = {}
@@ -76,6 +88,8 @@ def kde_sections(page):
             row = SettingRow(tr(key), control)
             column.addWidget(row)
             controls[key] = (control, row, kind, default, choices)
+        if section == "windows":
+            virtual_desktops(page, column)
     def show(values):
         for key, (control, row, kind, default, choices) in controls.items():
             value = values[key]
