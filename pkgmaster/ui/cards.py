@@ -4,7 +4,7 @@ from PyQt6.QtCore import QAbstractListModel, QModelIndex, QRect, QSize, Qt, pyqt
 from PyQt6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
 from PyQt6.QtWidgets import QListView, QStyle, QStyledItemDelegate
 from . import theme
-from .icons import icon
+from .icons import own
 
 HEIGHT, WIDTH = 132, 340
 
@@ -49,7 +49,7 @@ class CardDelegate(QStyledItemDelegate):
 
     def picture(self, p, card, place, font):
         """The program's icon; a letter when the icon theme has none (not installed yet)."""
-        image = icon(card.name)
+        image = own(card.name)
         if not image.isNull():
             image.paint(p, place)
             return
@@ -125,6 +125,7 @@ class CardDelegate(QStyledItemDelegate):
 class CardList(QListView):
     pressed_button = pyqtSignal(object)     # Card
     ticked = pyqtSignal()
+    opened = pyqtSignal(object)             # Card: a click outside the box and the button
 
     def __init__(self):
         super().__init__(objectName="cards")
@@ -137,6 +138,8 @@ class CardList(QListView):
         self.setMouseTracking(True)
         self.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        # a bar that comes and goes changes the width and leaves one column
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         self.setGridSize(QSize(WIDTH, HEIGHT))
         self.setItemDelegate(CardDelegate(self))
 
@@ -177,8 +180,10 @@ class CardList(QListView):
         if card.button and button_box(box, self.fontMetrics(), card.button).contains(event.position().toPoint()):
             if card.live:
                 self.pressed_button.emit(card)
-        elif box.contains(event.position().toPoint()):
+        elif card.checked is not None and QRect(box.right() - 44, box.top(), 45, 46).contains(event.position().toPoint()):
             self.toggle(card)
+        elif box.contains(event.position().toPoint()):
+            self.opened.emit(card)
 
     def keyPressEvent(self, event):
         card = self.current()

@@ -5,6 +5,7 @@ from ...core.catalog import install_command, search
 from ...i18n import tr
 from .. import tasks
 from ..cards import Card, CardList
+from ..details import Details
 
 class DownloadPage(QWidget):
     install = pyqtSignal(str, list, list)
@@ -25,6 +26,9 @@ class DownloadPage(QWidget):
         foot.addWidget(self.copy)
         box.addLayout(top)
         box.addWidget(self.list, 1)
+        self.details = Details()
+        box.addWidget(self.details)
+        self.list.opened.connect(lambda c: self.details.show_program(c.data[0], c.data[1], c.title, c.text))
         box.addLayout(foot)
         self.go.clicked.connect(self.start)
         self.field.returnPressed.connect(self.start)
@@ -49,6 +53,7 @@ class DownloadPage(QWidget):
     def fill(self, rows, failed):
         self.go.setEnabled(True)
         self.copy.setEnabled(False)
+        self.details.hide()
         self.rows, self.failed = rows, failed
         self.show_rows()
         text = tr("results", len(rows))

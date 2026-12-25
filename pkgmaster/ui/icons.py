@@ -39,3 +39,10 @@ def icon(name, category="app"):
         return QIcon(found)
     fallback = QIcon.fromTheme(FALLBACK.get(category, "package-x-generic"))
     return QIcon.fromTheme(found, fallback)
+
+def own(name):
+    """The program's real icon, or a null icon (the theme's blank page tells the user nothing)."""
+    found = index().get(name.lower(), name)
+    if found.startswith("/"):
+        return QIcon(found) if Path(found).exists() else QIcon()
+    return QIcon.fromTheme(found) if QIcon.hasThemeIcon(found) else QIcon()

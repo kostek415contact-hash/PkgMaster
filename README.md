@@ -23,7 +23,8 @@ Start **PkgMaster** from the application menu, or run `pkgmaster` (`--list`, `--
 | History | Past operations with undo |
 
 ## Security
-- Root actions go through `/usr/libexec/pkgmaster-helper`, which accepts a fixed set of commands.
+- Root actions go through `/usr/libexec/pkgmaster-helper`, which accepts a fixed set of commands. One helper process serves the
+  program until it is closed or idle for 30 minutes, so the password is asked once. Settings can require it every time.
 - Removals that touch system packages are blocked.
 - External scripts are **not sandboxed**. Read them before running.
 - Automatic updates are off by default and run unattended once enabled.

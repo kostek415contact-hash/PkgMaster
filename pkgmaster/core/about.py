@@ -5,19 +5,19 @@ def _pick(pair):
     return pair[1] if LANG == "pl" else pair[0]
 
 # id | title | English | Polish
-_PROGRAMS = """steam|Steam|Game store and library|Sklep i biblioteka gier
-gamemode|GameMode|Performance mode while gaming|Tryb wydajności w grach
-mangohud|MangoHud|FPS overlay|Licznik FPS na ekranie
-gamescope|Gamescope|Game window compositor|Osobne okno i skalowanie gier
-steam-devices|Steam devices|Controller support|Obsługa padów
-goverlay|GOverlay|MangoHud settings|Ustawienia MangoHud
-wine|Wine|Runs Windows programs|Uruchamia programy z Windows
-winetricks|Winetricks|Wine add-ons|Dodatki do Wine
+_PROGRAMS = """steam|Steam|Game store: buy and run games|Sklep z grami: kupujesz i grasz
+gamemode|GameMode|Speeds up the computer while a game runs|Przyspiesza komputer, gdy działa gra
+mangohud|MangoHud|Shows FPS and temperatures over the game|Pokazuje w grze liczbę klatek i temperatury
+gamescope|Gamescope|Fixes resolution and scaling in troublesome games|Naprawia rozdzielczość i skalowanie w kłopotliwych grach
+steam-devices|Steam devices|Makes gamepads work|Żeby działały pady do grania
+goverlay|GOverlay|Window for setting up the FPS counter|Okienko do ustawiania licznika klatek
+wine|Wine|Runs Windows programs (.exe)|Uruchamia programy z Windows (.exe)
+winetricks|Winetricks|Adds Windows libraries when a game will not start|Doinstalowuje biblioteki Windows, gdy gra nie chce ruszyć
 com.heroicgameslauncher.hgl|Heroic Games Launcher|Epic, GOG and Amazon games|Gry z Epic, GOG i Amazon
 com.discordapp.Discord|Discord|Voice and text chat|Czat głosowy i tekstowy
-net.davidotek.pupgui2|ProtonUp-Qt|Installs Proton versions|Instaluje wersje Proton
+net.davidotek.pupgui2|ProtonUp-Qt|Newer tools for Windows games in Steam|Nowsze narzędzia do gier z Windows w Steam
 org.prismlauncher.PrismLauncher|Prism Launcher|Minecraft launcher|Launcher do Minecrafta
-com.usebottles.bottles|Bottles|Windows apps in containers|Programy z Windows w butelkach
+com.usebottles.bottles|Bottles|Installs Windows programs in separate boxes|Instaluje programy z Windows w osobnych pojemnikach
 libreoffice|LibreOffice|Office suite|Pakiet biurowy
 thunderbird|Thunderbird|E-mail|Poczta
 okular|Okular|PDF and document viewer|Przeglądarka PDF
@@ -56,7 +56,7 @@ python3-pip|pip|Python packages|Pakiety Pythona
 nodejs|Node.js|JavaScript runtime|Środowisko JavaScript
 kdevelop|KDevelop|Code editor|Środowisko programistyczne
 com.visualstudio.code|VS Code|Code editor|Edytor kodu
-com.getpostman.Postman|Postman|API testing|Testowanie API
+com.getpostman.Postman|Postman|For programmers: testing web services|Dla programistów: sprawdzanie usług sieciowych
 kicad|KiCad|Schematics and PCB|Schematy i płytki PCB
 freecad|FreeCAD|3D CAD|Projektowanie 3D
 openscad|OpenSCAD|CAD from code|CAD z kodu
@@ -203,3 +203,29 @@ SERVICES = {"cups": ("Needed to print. Off: printers stop working.", "Potrzebne 
 
 def service(name):
     return _pick(SERVICES.get(name, ("", "")))
+
+# "when do I need it" for the less obvious ones, shown after a click on the card
+_WHEN = {
+    "gamemode": ("Worth it if games stutter. Steam games use it after adding  gamemoderun %command%  to their launch options.",
+                 "Przydaje się, gdy gry przycinają. W Steam dopisz w opcjach uruchamiania gry:  gamemoderun %command%"),
+    "mangohud": ("Only if you want to see performance numbers. In Steam add  mangohud %command%  to the launch options.",
+                 "Tylko jeśli chcesz widzieć wydajność. W Steam dopisz w opcjach uruchamiania:  mangohud %command%"),
+    "goverlay": ("Needed only together with MangoHud, to set it up with the mouse.",
+                 "Potrzebne tylko razem z MangoHud, żeby ustawić go myszką."),
+    "gamescope": ("Most people do not need it. Try it when a game has the wrong resolution or loses the mouse.",
+                  "Większości niepotrzebny. Spróbuj, gdy gra ma złą rozdzielczość albo gubi mysz."),
+    "wine": ("For Windows programs outside Steam and Heroic. Those two already bring their own.",
+             "Do programów z Windows poza Steam i Heroic. One mają już własne."),
+    "winetricks": ("Only when a program run with Wine fails and a guide tells you to add a library.",
+                   "Tylko gdy program uruchamiany przez Wine nie działa, a poradnik każe doinstalować bibliotekę."),
+    "net.davidotek.pupgui2": ("When a Steam or Heroic game does not start with the built-in Proton.",
+                              "Gdy gra w Steam lub Heroic nie rusza na wbudowanym Protonie."),
+    "com.usebottles.bottles": ("An easier way to install a Windows program than plain Wine.",
+                               "Łatwiejszy sposób na program z Windows niż samo Wine."),
+    "gcc": ("Needed to build programs from source code.", "Potrzebny do budowania programów ze źródeł."),
+    "make": ("Used by install guides that say to run “make”.", "Używany w poradnikach, które każą wpisać „make”."),
+    "python3-pip": ("Installs Python libraries.", "Instaluje biblioteki dla Pythona."),
+}
+
+def when(name):
+    return _pick(_WHEN[name]) if name in _WHEN else ""

@@ -1,9 +1,9 @@
 """First start, inside the main window: sources, profiles, a few settings, then one installation queue."""
 import os
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QStackedWidget,
+from PyQt6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QStackedWidget,
     QVBoxLayout, QWidget)
-from ...core import about, maintenance, profiles, services
+from ...core import about, kde, maintenance, profiles, services, transfer
 from ...core.commands import wizard_queue
 from ...core.scanner import run
 from ...i18n import tr
@@ -40,6 +40,10 @@ class WizardPage(QWidget):
             item = QListWidgetItem(f"{tr(key)}\n{titles}", self.list)
             item.setData(Qt.ItemDataRole.UserRole, key)
         box.addWidget(self.list)
+        self.from_file = QPushButton(tr("move_load"))
+        self.from_file.clicked.connect(lambda _: self.load_file())
+        box.addWidget(self.from_file)
+        self.moved_from = None
         box = self.step("w_settings", "w_settings_hint")
         self.background, self.weekly = Switch(), Switch()
         box.addWidget(SettingRow(tr("t_keep"), self.background))
@@ -66,6 +70,21 @@ class WizardPage(QWidget):
         self.titles.append((title, hint))
         return box
 
+    def load_file(self):
+        path, _ = QFileDialog.getOpenFileName(self, tr("move_load"), "", "*.pkgmaster")
+        if path:
+            try:
+                self.add_moved(path, transfer.read(path))
+            except (OSError, ValueError) as error:
+                self.hint.setText(str(error))
+
+    def add_moved(self, path, data):
+        self.moved_from = path
+        names = ", ".join(about.program(n)[0] for n in data["rpms"] + data["flatpaks"])
+        item = QListWidgetItem(f"{tr('moved')}\n{names}", self.list)
+        item.setData(Qt.ItemDataRole.UserRole, data)
+        item.setCheckState(Qt.CheckState.Checked)
+
     def start(self):
         """From the first step, with the current state of the system."""
         added = os.path.exists("/etc/yum.repos.d/rpmfusion-free.repo")
@@ -73,6 +92,9 @@ class WizardPage(QWidget):
         self.fusion.setEnabled(not added)
         self.flathub.setChecked(True)
         tasks.run(lambda: run(["flatpak", "remotes"]), self.known_remotes)
+        while self.list.count() > len(profiles.BUILTIN):
+            self.list.takeItem(self.list.count() - 1)
+        self.moved_from = None
         for i in range(self.list.count()):
             self.list.item(i).setCheckState(Qt.CheckState.Unchecked)
         self.background.setChecked(settings().value("tray", False, type=bool))
@@ -106,5 +128,11 @@ class WizardPage(QWidget):
     def apply_settings(self):
         settings().setValue("tray", self.background.isChecked())
         maintenance.background(self.background.isChecked())
+        if self.moved_from and any(self.list.item(i).checkState() == Qt.CheckState.Checked
+                                   for i in range(len(profiles.BUILTIN), self.list.count())):
+            try:
+                kde.restore(self.moved_from)
+            except (OSError, ValueError):
+                pass
         weekly = self.weekly.isChecked()
         tasks.run(lambda: services.schedule(weekly))

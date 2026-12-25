@@ -4,29 +4,49 @@ from pathlib import Path
 from . import kde
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+~-]*")
+# ticked by default: only what most people know; the rest is offered but not ticked
 BUILTIN = {
-    "p_games": {"rpms": 'steam gamemode mangohud gamescope steam-devices goverlay wine winetricks'.split(), "flatpaks": 'com.heroicgameslauncher.hgl com.discordapp.Discord net.davidotek.pupgui2 org.prismlauncher.PrismLauncher com.usebottles.bottles'.split()},
-    "p_office": {"rpms": 'libreoffice thunderbird okular kcalc kate skanpage kolourpaint korganizer'.split(), "flatpaks": 'md.obsidian.Obsidian org.onlyoffice.desktopeditors'.split()},
-    "p_media": {"rpms": 'vlc mpv kdenlive obs-studio audacity handbrake-gui haruna elisa-player k3b'.split(), "flatpaks": 'com.spotify.Client'.split()},
-    "p_graphics": {"rpms": 'gimp inkscape krita blender darktable digikam scribus rawtherapee'.split(), "flatpaks": ''.split()},
-    "p_dev": {"rpms": 'git gcc gcc-c++ make cmake podman python3-pip nodejs kdevelop'.split(), "flatpaks": 'com.visualstudio.code com.getpostman.Postman'.split()},
-    "p_cad": {"rpms": 'kicad freecad openscad arduino-builder esptool minicom'.split(), "flatpaks": 'cc.arduino.IDE2 com.ultimaker.cura com.prusa3d.PrusaSlicer'.split()},
-    "p_net": {"rpms": 'firefox chromium qbittorrent filezilla remmina krdc kdeconnectd'.split(), "flatpaks": 'com.google.Chrome org.telegram.desktop com.slack.Slack us.zoom.Zoom'.split()},
-    "p_tools": {"rpms": 'htop btop fastfetch gparted filelight ark p7zip timeshift kde-partitionmanager'.split(), "flatpaks": 'com.github.tchx84.Flatseal it.mijorus.gearlever io.github.flattool.Warehouse'.split()},
+    "p_games": {"rpms": 'steam'.split(),
+        "flatpaks": 'com.heroicgameslauncher.hgl com.discordapp.Discord'.split(),
+        "extra_rpms": 'gamemode mangohud gamescope steam-devices goverlay wine winetricks retroarch dosbox-staging scummvm supertuxkart'.split(),
+        "extra_flatpaks": 'net.davidotek.pupgui2 org.prismlauncher.PrismLauncher com.usebottles.bottles com.vysp3r.ProtonPlus com.moonlight_stream.Moonlight org.DolphinEmu.dolphin-emu net.pcsx2.PCSX2'.split()},
+    "p_office": {"rpms": 'libreoffice thunderbird okular kcalc'.split(),
+        "flatpaks": ''.split(),
+        "extra_rpms": 'kate skanpage kolourpaint korganizer keepassxc pdfarranger xournalpp calibre simple-scan kmail'.split(),
+        "extra_flatpaks": 'md.obsidian.Obsidian org.onlyoffice.desktopeditors com.jgraph.drawio.desktop org.zotero.Zotero net.cozic.joplin_desktop'.split()},
+    "p_media": {"rpms": 'vlc obs-studio'.split(),
+        "flatpaks": 'com.spotify.Client'.split(),
+        "extra_rpms": 'mpv kdenlive audacity handbrake-gui haruna elisa-player k3b yt-dlp easytag soundconverter lmms kamoso'.split(),
+        "extra_flatpaks": 'tv.kodi.Kodi org.shotcut.Shotcut'.split()},
+    "p_graphics": {"rpms": 'gimp inkscape krita'.split(),
+        "flatpaks": ''.split(),
+        "extra_rpms": 'blender darktable digikam scribus rawtherapee gwenview kcolorchooser pencil2d synfigstudio fontforge hugin'.split(),
+        "extra_flatpaks": 'org.upscayl.Upscayl com.boxy_svg.BoxySVG'.split()},
+    "p_dev": {"rpms": 'git gcc gcc-c++ make python3-pip'.split(),
+        "flatpaks": 'com.visualstudio.code'.split(),
+        "extra_rpms": 'cmake podman nodejs kdevelop clang gdb meson ninja-build golang rust cargo distrobox neovim'.split(),
+        "extra_flatpaks": 'com.getpostman.Postman com.vscodium.codium io.dbeaver.DBeaverCommunity com.usebruno.Bruno io.podman_desktop.PodmanDesktop'.split()},
+    "p_cad": {"rpms": 'kicad freecad'.split(),
+        "flatpaks": 'cc.arduino.IDE2'.split(),
+        "extra_rpms": 'openscad arduino-builder esptool minicom qelectrotech librecad fritzing pulseview ngspice avrdude avr-gcc picocom'.split(),
+        "extra_flatpaks": 'com.ultimaker.cura com.prusa3d.PrusaSlicer com.bambulab.BambuStudio com.orcaslicer.OrcaSlicer'.split()},
+    "p_net": {"rpms": 'firefox'.split(),
+        "flatpaks": 'com.google.Chrome'.split(),
+        "extra_rpms": 'chromium qbittorrent filezilla remmina krdc kdeconnectd ktorrent nextcloud-client syncthing wireshark nmap tigervnc'.split(),
+        "extra_flatpaks": 'org.telegram.desktop com.slack.Slack us.zoom.Zoom com.brave.Browser com.vivaldi.Vivaldi org.signal.Signal com.rustdesk.RustDesk'.split()},
+    "p_tools": {"rpms": 'ark filelight gparted'.split(),
+        "flatpaks": ''.split(),
+        "extra_rpms": 'htop btop fastfetch p7zip timeshift kde-partitionmanager mc tmux inxi smartmontools lm_sensors testdisk bleachbit kdiskmark yakuake krusader'.split(),
+        "extra_flatpaks": 'com.github.tchx84.Flatseal it.mijorus.gearlever io.github.flattool.Warehouse org.localsend.localsend_app io.missioncenter.MissionCenter'.split()},
 }
-# ticked by default: the profile above; offered but not ticked: these add-ons
-EXTRAS = {
-    "p_games": ('retroarch dosbox-staging scummvm supertuxkart'.split(), 'com.vysp3r.ProtonPlus com.moonlight_stream.Moonlight org.DolphinEmu.dolphin-emu net.pcsx2.PCSX2'.split()),
-    "p_office": ('keepassxc pdfarranger xournalpp calibre simple-scan kmail'.split(), 'com.jgraph.drawio.desktop org.zotero.Zotero net.cozic.joplin_desktop'.split()),
-    "p_media": ('yt-dlp easytag soundconverter lmms kamoso'.split(), 'tv.kodi.Kodi org.shotcut.Shotcut'.split()),
-    "p_graphics": ('gwenview kcolorchooser pencil2d synfigstudio fontforge hugin'.split(), 'org.upscayl.Upscayl com.boxy_svg.BoxySVG'.split()),
-    "p_dev": ('clang gdb meson ninja-build golang rust cargo distrobox neovim'.split(), 'com.vscodium.codium io.dbeaver.DBeaverCommunity com.usebruno.Bruno io.podman_desktop.PodmanDesktop'.split()),
-    "p_cad": ('qelectrotech librecad fritzing pulseview ngspice avrdude avr-gcc picocom'.split(), 'com.bambulab.BambuStudio com.orcaslicer.OrcaSlicer'.split()),
-    "p_net": ('ktorrent nextcloud-client syncthing wireshark nmap tigervnc'.split(), 'com.brave.Browser com.vivaldi.Vivaldi org.signal.Signal com.rustdesk.RustDesk'.split()),
-    "p_tools": ('mc tmux inxi smartmontools lm_sensors testdisk bleachbit kdiskmark yakuake krusader'.split(), 'org.localsend.localsend_app io.missioncenter.MissionCenter'.split()),
+# filter buttons above the cards: {profile: ((translation key, names), ...)}
+GROUPS = {
+    "p_games": (("gr_stores", "steam com.heroicgameslauncher.hgl org.prismlauncher.PrismLauncher"),
+                ("gr_chat", "com.discordapp.Discord com.moonlight_stream.Moonlight"),
+                ("gr_speed", "gamemode mangohud goverlay gamescope steam-devices"),
+                ("gr_windows", "wine winetricks com.usebottles.bottles net.davidotek.pupgui2 com.vysp3r.ProtonPlus"),
+                ("gr_retro", "retroarch dosbox-staging scummvm supertuxkart org.DolphinEmu.dolphin-emu net.pcsx2.PCSX2")),
 }
-for _key, (_rpms, _flatpaks) in EXTRAS.items():
-    BUILTIN[_key].update(extra_rpms=_rpms, extra_flatpaks=_flatpaks)
 KINDS = ("rpms", "flatpaks", "extra_rpms", "extra_flatpaks")
 FOLDER = Path.home() / ".config/pkgmaster/profiles"
 

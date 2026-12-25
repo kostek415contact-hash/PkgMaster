@@ -1,10 +1,12 @@
 """Operations panel: preview with dnf, confirm, then run through pkexec."""
-import os, shlex, time
+import os, shlex, shutil, time
 from PyQt6.QtCore import QProcess, QTimer, pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout, QWidget
 from ...core import history
-from ...core.commands import HELPER, blocked, commands, problem, speed, speed_bytes, steps
+from ...core.scanner import run
+from ...core.commands import FLATPAK_UPDATE, HELPER, blocked, commands, problem, speed, speed_bytes, steps, summary
 from ...i18n import tr
+from .. import root, tasks
 from ..chart import Chart
 from ..store import jobs
 
@@ -17,6 +19,7 @@ class OperationsPage(QWidget):
         self.process, self.queue, self.action, self.output, self.entry = None, [], "", "", None
         self.title = QLabel(tr("idle"))
         self.info = QLabel()
+        self.summary = QLabel(objectName="hint", wordWrap=True)
         self.bar = QProgressBar()
         self.log = QPlainTextEdit(readOnly=True, objectName="term")
         self.log.setMaximumBlockCount(1500)     # an unbounded log makes the window stutter
@@ -25,6 +28,9 @@ class OperationsPage(QWidget):
         self.timer.timeout.connect(self.tick)
         self.confirm = QPushButton(tr("confirm"), enabled=False, objectName="primary")
         self.cancel = QPushButton(tr("cancel"), enabled=False)
+        self.skip = QPushButton(tr("skip_step"))
+        self.skip.hide()
+        self.skip.clicked.connect(self.skip_step)
         self.dry = QCheckBox(tr("dry"))
         self.snapshot = QCheckBox(tr("snapshot"))
         can = os.path.exists("/usr/bin/snapper") and os.path.exists("/etc/snapper/configs/root")
@@ -36,9 +42,10 @@ class OperationsPage(QWidget):
         foot.addWidget(self.snapshot)
         foot.addWidget(self.info, 1)
         foot.addWidget(self.cancel)
+        foot.addWidget(self.skip)
         foot.addWidget(self.confirm)
         self.chart = Chart()
-        for w in (self.title, self.bar, self.chart, self.log):
+        for w in (self.title, self.summary, self.bar, self.chart, self.log):
             box.addWidget(w)
         box.addLayout(foot)
         self.confirm.clicked.connect(self.execute)
@@ -52,9 +59,12 @@ class OperationsPage(QWidget):
             return
         self.reset()
         self.action = action
-        self.entry = {"action": action, "rpms": list(rpms), "affected": [], "flatpaks": [list(f) for f in flatpaks]}
+        self.entry = {"action": "install" if action == "setup" else action, "rpms": list(rpms), "affected": [],
+                      "flatpaks": [list(f) for f in flatpaks]}
         preview, self.queue = commands(action, rpms, flatpaks)
         self.title.setText(tr("plan_" + action))
+        if action != "remove":
+            self.summary.setText(tr("sum_count", len(rpms) + len(flatpaks), ", ".join([*rpms, *(a for a, _ in flatpaks)])))
         self.log.setPlainText("\n".join(shlex.join(c) for c in self.queue) + "\n\n")
         self.cancel.setEnabled(True)
         if preview:
@@ -83,6 +93,8 @@ class OperationsPage(QWidget):
         self.log.clear()
         self.chart.clear()
         self.info.clear()
+        self.summary.clear()
+        self.skip.hide()
         self.bar.setRange(0, 100)
         self.bar.setValue(0)
         self.title.setText(tr("idle"))
@@ -93,12 +105,16 @@ class OperationsPage(QWidget):
     def start(self, command, then):
         self.output, self.began, self.pending = "", time.monotonic(), ""
         self.heard = self.began
-        if command[:2] == HELPER:
-            command = [*HELPER, f"jobs={jobs()}", *command[2:]]
         self.timer.start()
+        self.skip.hide()
         self.confirm.setEnabled(False)
         self.cancel.setEnabled(False)
         self.bar.setRange(0, 0)
+        if command[:2] == HELPER:
+            job = self.process = root.submit([f"jobs={jobs()}", *command[2:]])
+            job.output.connect(self.feed)
+            job.done.connect(lambda code: self.end(then, code))
+            return
         p = self.process = QProcess(self)
         p.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
         p.readyReadStandardOutput.connect(self.read)
@@ -107,8 +123,11 @@ class OperationsPage(QWidget):
         p.start(command[0], command[1:])
 
     def read(self):
-        text = bytes(self.process.readAllStandardOutput()).decode(errors="replace").replace("\r", "\n")
-        self.pending += text
+        if isinstance(self.process, QProcess):
+            self.feed(bytes(self.process.readAllStandardOutput()).decode(errors="replace"))
+
+    def feed(self, text):
+        self.pending += text.replace("\r", "\n")
         self.heard = time.monotonic()
 
     def tick(self):
@@ -145,6 +164,7 @@ class OperationsPage(QWidget):
 
     def previewed(self, code):
         self.cancel.setEnabled(True)
+        self.summarise()
         bad = blocked(self.output) if self.action == "remove" else []
         self.entry["affected"] = history.affected(self.output)
         if "Nothing to do" in self.output:
@@ -157,6 +177,25 @@ class OperationsPage(QWidget):
         else:
             self.title.setText(tr("check"))
             self.confirm.setEnabled(not self.dry.isChecked())
+        if FLATPAK_UPDATE in self.queue:
+            tasks.run(lambda: run(["flatpak", "remote-ls", "--updates", "--columns=application"]),
+                      lambda names: self.log.appendPlainText("\nFlatpak: " + (", ".join(names.split()) or "-")))
+        if "Nothing to do" in self.output and self.entry and (self.entry.get("flatpaks") or FLATPAK_UPDATE in self.queue):
+            self.queue = [c for c in self.queue if c[0] != HELPER[0]]      # only the Flatpak part is left
+            self.title.setText(tr("check"))
+            self.confirm.setEnabled(bool(self.queue) and not self.dry.isChecked())
+
+    def summarise(self):
+        download, change, skipped = summary(self.output)
+        parts = [self.summary.text()] if self.summary.text() else []
+        if download:
+            parts.append(tr("sum_download", download))
+        if change:
+            parts.append(tr("sum_disk", change))
+        parts.append(tr("sum_free", f"{shutil.disk_usage('/').free / 1e9:.0f} GB"))
+        if skipped:
+            parts.append(tr("sum_skipped", ", ".join(skipped)))
+        self.summary.setText("\n".join(parts))
 
     def execute(self):
         if self.queue and not self.busy() and not self.dry.isChecked():
@@ -176,6 +215,7 @@ class OperationsPage(QWidget):
             self.title.setText(tr(reason) if reason else tr("failed_op", code))
             self.confirm.setText(tr("retry"))
             self.confirm.setEnabled(True)
+            self.skip.setVisible(len(self.queue) > 1)
         elif self.queue:
             return self.execute()
         else:
@@ -187,6 +227,19 @@ class OperationsPage(QWidget):
                 self.log.appendPlainText(str(error))
             self.bar.setValue(100)
         self.cancel.setEnabled(True)
+        self.notify()
         self.changed.emit()
         if not code and self.action == "self":
             self.updated.emit()
+
+    def skip_step(self):
+        """Leave out the step that failed (for example one missing program) and go on."""
+        if self.queue and not self.busy():
+            self.queue.pop(0)
+            self.skip.hide()
+            self.execute()
+
+    def notify(self):
+        """A desktop notification when the user is looking elsewhere."""
+        if not self.window().isActiveWindow() and shutil.which("notify-send"):
+            QProcess.startDetached("notify-send", ["-a", "pkgmaster", "-i", "pkgmaster", "PkgMaster", self.title.text()])

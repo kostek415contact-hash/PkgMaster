@@ -2,10 +2,11 @@
 import tarfile
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QPushButton, QWidget
-from ...core import kde, maintenance
+from ...core import kde, maintenance, profiles, transfer
 from ...i18n import chosen, choose, tr
-from .. import tasks
+from .. import root, tasks
 from ..rows import Combo, SettingRow, Sections, Switch
+from ..inline import InlineBar
 from ..store import jobs, settings
 from . import appearance, system
 
@@ -24,9 +25,11 @@ def buttons(*pairs):
 class SettingsPage(Sections):
     wizard = pyqtSignal()
     restart = pyqtSignal()
+    imported = pyqtSignal()
 
-    def __init__(self):
+    def __init__(self, packages=lambda: ()):
         super().__init__()
+        self.packages = packages
         self.add_group(tr("g_program"))
         self.general(self.add(tr("s_general"), "settings", tr("h_program")))
         appearance.build(self.add(tr("look"), "profile", tr("h_program")))
@@ -36,6 +39,7 @@ class SettingsPage(Sections):
         self.kde(self.add(tr("kde"), "tool", tr("h_system")))
         system.kde_themes(self.add(tr("themes"), "globe", tr("h_system")))
         system.auto_update(self.add(tr("auto"), "history", tr("h_system")))
+        self.moving(self.add(tr("move"), "box", tr("h_system")))
 
     # ---- this program ----
     def general(self, column):
@@ -76,12 +80,63 @@ class SettingsPage(Sections):
         column.addWidget(again)
         column.addWidget(buttons(("w_again", self.wizard.emit)))
 
+        ask = Switch()
+        ask.setChecked(root.every_time())
+        def every(on):
+            settings().setValue("ask_every_time", on)
+            if on:
+                if not root.session().jobs:
+                    root.session().close()
+        ask.toggled.connect(every)
+        row = SettingRow(tr("ask_every"), ask, tr("d_ask_every"))
+        row.default(ask.isChecked, ask.setChecked, False, ask.toggled)
+        column.insertWidget(column.count() - 1, row)
+
     def show_tray(self):
         """The first-start page may have changed it."""
         self.tray.blockSignals(True)
         self.tray.setChecked(settings().value("tray", False, type=bool))
         self.tray.blockSignals(False)
         self.tray.update()
+
+    # ---- another computer ----
+    def moving(self, column):
+        column.addWidget(QLabel(tr("d_move"), objectName="hint", wordWrap=True))
+        self.ask = InlineBar()
+        column.addWidget(self.ask)
+        column.addWidget(buttons(("move_save", self.move_out), ("move_load", self.move_in)))
+
+    def move_out(self):
+        packages = self.packages()
+        if not packages:
+            self.ask.message(tr("searching"))
+            return
+        path, _ = QFileDialog.getSaveFileName(self, tr("move_save"), "moj-system.pkgmaster", "*.pkgmaster")
+        if path:
+            try:
+                transfer.export(path, profiles.current(packages))
+                self.ask.message(tr("saved", path))
+            except OSError as error:
+                self.ask.message(str(error))
+
+    def move_in(self):
+        path, _ = QFileDialog.getOpenFileName(self, tr("move_load"), "", "*.pkgmaster")
+        if not path:
+            return
+        try:
+            data = transfer.read(path)
+        except (OSError, ValueError) as error:
+            self.ask.message(str(error))
+            return
+        def load():
+            try:
+                profiles.store(tr("moved"), data)
+                kde.restore(path)
+            except (OSError, ValueError, tarfile.TarError) as error:
+                self.ask.message(str(error))
+                return
+            self.imported.emit()
+        self.ask.confirm(tr("move_confirm"), load)
 
     # ---- KDE ----
     def kde(self, column):

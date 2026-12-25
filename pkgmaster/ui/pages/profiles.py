@@ -5,6 +5,7 @@ from ...core import about, profiles
 from ...core.commands import FLATHUB, HELPER
 from ...i18n import tr
 from ..cards import Card, CardList
+from ..details import Details
 from ..icons import icon
 from ..inline import InlineBar
 
@@ -42,8 +43,15 @@ class ProfilesPage(QWidget):
         right.addLayout(sources)
         self.ask = InlineBar()
         right.addWidget(self.ask)
+        self.filters = QHBoxLayout()
+        self.filters.setSpacing(6)
+        right.addLayout(self.filters)
+        self.group, self.every = "", []
         self.cards = CardList()
         right.addWidget(self.cards, 1)
+        self.details = Details()
+        right.addWidget(self.details)
+        self.cards.opened.connect(lambda c: self.details.show_program(c.name, c.data[0], c.title, c.text))
         foot = QHBoxLayout()
         self.button(foot, "p_add", "list-add", self.add)
         self.button(foot, "p_remove", "list-remove", self.remove)
@@ -82,6 +90,9 @@ class ProfilesPage(QWidget):
 
     def show_profile(self, *_):
         self.ask.hide()
+        self.details.hide()
+        self.group = ""
+        self.show_filters()
         self.fill()
 
     def fill(self, ticks={}):
@@ -105,16 +116,48 @@ class ProfilesPage(QWidget):
                     chips.append((tr("have"), "#8fb89a"))
                 cards.append(Card(program, title, text, chips, checked=None if there else ticks.get((source, program), not extra),
                                   data=(source, kind)))
-        self.cards.show_cards(cards)
+        self.every = cards
+        self.show_group()
+
+    def groups(self):
+        entry = self.current()
+        key = next((k for k in profiles.BUILTIN if tr(k) == entry[0]), "") if entry and not entry[3] else ""
+        return {name: set(names.split()) for name, names in profiles.GROUPS.get(key, ())}
+
+    def show_filters(self):
+        while self.filters.count():
+            widget = self.filters.takeAt(0).widget()
+            if widget:
+                widget.hide()
+                widget.deleteLater()
+        groups = self.groups()
+        if not groups:
+            return
+        for name in ("", *groups):
+            button = QPushButton(tr(name or "gr_all"), objectName="chip", checkable=True)
+            button.setChecked(name == self.group)
+            button.setAutoExclusive(True)
+            button.clicked.connect(lambda _, n=name: self.choose_group(n))
+            self.filters.addWidget(button)
+        self.filters.addStretch()
+
+    def choose_group(self, name):
+        self.group = name
+        self.show_group()
+
+    def show_group(self):
+        """Ticks live in self.every, so filtering never loses them."""
+        wanted = self.groups().get(self.group)
+        self.cards.show_cards([c for c in self.every if wanted is None or c.name in wanted])
         self.count()
 
     def refresh(self):
         """A new scan: the user's ticks and an open question stay."""
-        self.fill({(card.data[0], card.name): card.checked for card in self.cards.all() if card.checked is not None})
+        self.fill({(card.data[0], card.name): card.checked for card in self.every if card.checked is not None})
 
     def set_ticks(self, value):
         """value(card) for every program that is not installed yet."""
-        for card in self.cards.all():
+        for card in self.every:
             if card.checked is not None:
                 card.checked = value(card)
         self.cards.repaint_cards()
@@ -126,7 +169,7 @@ class ProfilesPage(QWidget):
         self.set_ticks(lambda card: not card.data[1].startswith("extra_"))
 
     def wanted(self):
-        return [(card.name, card.data[0]) for card in self.cards.all() if card.checked]
+        return [(card.name, card.data[0]) for card in self.every if card.checked]
 
     def count(self, *_):
         number = len(self.wanted())
@@ -211,5 +254,5 @@ class ProfilesPage(QWidget):
         if profile["settings"]:
             profiles.apply_settings(profile)
         wanted = self.wanted()
-        self.install.emit("install", [n for n, s in wanted if s == "rpm"],
+        self.install.emit("setup", [n for n, s in wanted if s == "rpm"],
                           [(n, "flathub") for n, s in wanted if s == "flatpak"])

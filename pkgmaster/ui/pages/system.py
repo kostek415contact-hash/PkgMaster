@@ -6,7 +6,7 @@ from ... import __version__
 from ...core import updater
 from ...core.scanner import run
 from ...i18n import tr
-from .. import tasks
+from .. import root, tasks
 from ..rows import Combo, SettingRow
 
 def kde_themes(column):
@@ -56,12 +56,11 @@ def auto_update(column):
         box.setCurrentIndex(max(0, box.findData(value)))
         box.setEnabled(True)
     tasks.run(read, show)
-    process = QProcess(box)
     def apply(_):
         status.clear()
-        process.start("pkexec", ["/usr/libexec/pkgmaster-helper", "autoupdate", box.currentData()])
+        job = root.submit(["autoupdate", box.currentData()])
+        job.done.connect(lambda code: code and status.setText(tr("failed_op", code)))
     box.activated.connect(apply)
-    process.finished.connect(lambda code, _: code and status.setText(tr("failed_op", code)))
     column.addWidget(SettingRow(tr("auto_when"), box, tr("d_auto")))
     column.addWidget(QLabel(tr("auto_warn"), objectName="hint", wordWrap=True))
     column.addWidget(status)

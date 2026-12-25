@@ -47,3 +47,18 @@ def export_script(packages):
         elif p.source in ("snap", "appimage"):
             lines.append(f"# {p.source}: {p.name!r} (install by hand)")
     return "\n".join(lines) + "\n"
+
+def details(name, source, run=None):
+    """{"size": text, "url": text, "description": text} asked from dnf or Flatpak; values may be empty."""
+    if run is None:
+        from .scanner import run
+    if source == "flatpak":
+        out = run(["flatpak", "remote-info", "flathub", name])
+        size = next((l.split(":", 1)[1].strip() for l in out.splitlines() if l.strip().startswith("Installed")), "")
+        return {"size": size, "url": f"https://flathub.org/apps/{name}", "description": ""}
+    out = run(["dnf", "repoquery", "-q", "--latest-limit=1", "--queryformat", "%{installsize}\\n%{url}\\n%{description}\\n", name])
+    lines = out.split("\n")
+    if len(lines) < 3 or not lines[0].isdigit():
+        return {"size": "", "url": "", "description": ""}
+    url = lines[1] if lines[1].startswith(("http://", "https://")) else ""
+    return {"size": f"{int(lines[0]) / 1e6:.1f} MB", "url": url, "description": " ".join(lines[2:]).split("  ")[0].strip()[:600]}

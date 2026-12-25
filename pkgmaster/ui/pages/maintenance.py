@@ -1,15 +1,16 @@
 from pathlib import Path
-from PyQt6.QtCore import Qt, QProcess, pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
     QProgressBar, QPushButton, QTabWidget, QVBoxLayout, QWidget)
 from ...core import about, maintenance as m, services as s
 from ...core.commands import FLATPAK_UNUSED, FLATPAK_UPDATE, HELPER
 from ...i18n import tr
-from .. import tasks
+from .. import root, tasks
 from ..icons import icon
 from ..inline import InlineBar
 from ..rows import Switch
 from ..widgets import card
+from .drivers import DriversPage
 
 DISK = 3        # index of the disk usage tab
 
@@ -23,6 +24,7 @@ class MaintenancePage(QTabWidget):
         grid = QGridLayout()
         box.addLayout(grid)
         for n, (key, picture, preview, commands) in enumerate((
+                ("m_all", "update", [*HELPER, "preview", "upgrade"], [[*HELPER, "run", "upgrade"], FLATPAK_UPDATE]),
                 ("m_upgrade", "update", [*HELPER, "preview", "upgrade"], [[*HELPER, "run", "upgrade"]]),
                 ("m_flatpak", "box", None, [FLATPAK_UPDATE]),
                 ("m_clean", "broom", None, [[*HELPER, "run", "clean"]]),
@@ -59,12 +61,14 @@ class MaintenancePage(QTabWidget):
         self.addTab(auto_page, tr("m_auto"))
         self.addTab(self.disk, tr("m_disk"))
         self.addTab(self.services, tr("m_services"))
+        self.drivers = DriversPage()
+        self.drivers.request.connect(self.request)
+        self.addTab(self.drivers, tr("m_drivers"))
         self.services.itemChanged.connect(self.toggle_service)
         self.repos.itemChanged.connect(self.toggle_repo)
         for view in (self.repos, self.auto, self.disk, self.services):
             view.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
-        self.change = QProcess(self)
-        self.change.finished.connect(lambda *_: self.refresh())
+        self.change = None                  # the running repository or service change
         self.auto.itemChanged.connect(self.toggle_auto)
         # each list loads by itself: a slow dnf does not hold back the others
         self.load_repos = tasks.Task(m.repos, self.fill_repos)
@@ -75,6 +79,7 @@ class MaintenancePage(QTabWidget):
         self.refresh()
 
     def refresh(self):
+        self.drivers.refresh()
         self.fill_autostart()
         self.load_repos.start()
         self.load_services.start()
@@ -126,16 +131,23 @@ class MaintenancePage(QTabWidget):
 
     def toggle_repo(self, item):
         repo = item.data(Qt.ItemDataRole.UserRole)
-        if repo not in m.CORE_REPOS and self.change.state() == QProcess.ProcessState.NotRunning:
+        if repo not in m.CORE_REPOS and self.change is None:
             action = "enable" if item.checkState() == Qt.CheckState.Checked else "disable"
             self.repos.setEnabled(False)
-            self.change.start(HELPER[0], [*HELPER[1:], "repo", action, repo])
+            self.ask_root(["repo", action, repo])
 
     def toggle_service(self, item):
-        if self.change.state() == QProcess.ProcessState.NotRunning:
+        if self.change is None:
             action = "enable" if item.checkState() == Qt.CheckState.Checked else "disable"
             self.services.setEnabled(False)
-            self.change.start(HELPER[0], [*HELPER[1:], "service", action, item.data(Qt.ItemDataRole.UserRole)])
+            self.ask_root(["service", action, item.data(Qt.ItemDataRole.UserRole)])
+
+    def ask_root(self, argv):
+        self.change = root.submit(argv)
+        def done(_):
+            self.change = None
+            self.refresh()
+        self.change.done.connect(done)
 
     def add_auto(self):
         apps = m.applications()

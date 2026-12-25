@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -I
 """Root helper: only `dnf install|remove` of plain package names, or a snapshot."""
-import os, re, sys
+import json, os, re, select, subprocess, sys
 
 SERVICES = ("cups.service", "bluetooth.service", "ModemManager.service", "avahi-daemon.service",
             "abrtd.service", "sshd.service")
@@ -37,6 +37,20 @@ def build(argv):
         return ["/usr/bin/systemctl", argv[1], argv[2]]
     if len(argv) > 2 and argv[:2] == ["run", "setup"] and all(NAME.fullmatch(n) and not n.endswith(".rpm") for n in argv[2:]):
         return ["/usr/bin/dnf", f"--setopt=max_parallel_downloads={jobs}", "install", "-y", "--skip-unavailable", "--", *argv[2:]]
+    if len(argv) > 2 and argv[:2] == ["preview", "setup"] and all(NAME.fullmatch(n) and not n.endswith(".rpm") for n in argv[2:]):
+        return ["/usr/bin/dnf", "install", "--assumeno", "--skip-unavailable", "--", *argv[2:]]
+    if argv == ["run", "flathub"]:
+        return ["/usr/bin/flatpak", "remote-add", "--system", "--if-not-exists", "flathub",
+                "https://dl.flathub.org/repo/flathub.flatpakrepo"]
+    if argv == ["run", "ffmpeg"]:
+        return ["/usr/bin/dnf", "swap", "-y", "ffmpeg-free", "ffmpeg", "--allowerasing"]
+    if argv == ["run", "multimedia"]:
+        return ["/usr/bin/dnf", "install", "-y", "@multimedia", "--setopt=install_weak_deps=False",
+                "--exclude=PackageKit-gstreamer-plugin"]
+    if argv == ["run", "nvidia-key"]:
+        return ["/usr/bin/kmodgenca", "-a"]
+    if argv == ["run", "nvidia-build"]:
+        return ["/usr/sbin/akmods", "--force", "--kernels", os.uname().release]
     if argv == ["run", "clean"]:
         return ["/usr/bin/dnf", "clean", "all"]
     if flag and argv[1:] == ["upgrade"]:
@@ -53,14 +67,57 @@ def build(argv):
         return None
     return ["/usr/bin/dnf", f"--setopt=max_parallel_downloads={jobs}", argv[1], "--assumeno" if argv[0] == "preview" else "-y", "--", *argv[2:]]
 
-if __name__ == "__main__":
-    if sys.argv[1:2] == ["autoupdate"] and sys.argv[2:] in (["off"], ["daily"], ["weekly"]):
-        import subprocess
-        arguments = autoupdate(sys.argv[2])
-        for step in (["daemon-reload"], arguments, *([["restart", "pkgmaster-autoupdate.timer"]] if sys.argv[2] != "off" else [])):
-            subprocess.run(["/usr/bin/systemctl", *step], check=True)
-        sys.exit(0)
-    command = build(sys.argv[1:])
+ENVIRONMENT = {"LC_ALL": "C.UTF-8", "PATH": "/usr/sbin:/usr/bin", "HOME": "/root"}
+TIMERS = (["off"], ["daily"], ["weekly"])
+
+def execute(argv):
+    """Run one allowed request with its output on our own stdout. Returns the exit code."""
+    if argv[:1] == ["autoupdate"] and argv[1:] in TIMERS:
+        steps = [["daemon-reload"], autoupdate(argv[1])]
+        if argv[1] != "off":
+            steps.append(["restart", "pkgmaster-autoupdate.timer"])
+        for step in steps:
+            code = subprocess.run(["/usr/bin/systemctl", *step], env=ENVIRONMENT, stdin=subprocess.DEVNULL).returncode
+            if code:
+                return code
+        return 0
+    command = build(argv)
     if not command:
-        sys.exit("pkgmaster-helper: request refused")
-    os.execve(command[0], command, {"LC_ALL": "C.UTF-8", "PATH": "/usr/sbin:/usr/bin", "HOME": "/root"})
+        print("pkgmaster-helper: request refused", flush=True)
+        return 1
+    try:
+        return subprocess.run(command, env=ENVIRONMENT, stdin=subprocess.DEVNULL).returncode
+    except OSError as error:
+        print(error, flush=True)
+        return 127
+
+def session(source=0, idle=1800, execute=execute):
+    """Serve requests from the program that started us, so the password is asked once.
+    One JSON line per request: {"token": hex, "argv": [...]}. Only the same allow-list is accepted.
+    Ends when the program closes the pipe or after `idle` seconds without a request."""
+    buffer = b""
+    while True:
+        while b"\n" not in buffer:
+            if not select.select([source], [], [], idle)[0]:
+                return
+            data = os.read(source, 65536)
+            if not data or len(buffer) > 1_000_000:
+                return
+            buffer += data
+        line, buffer = buffer.split(b"\n", 1)
+        try:
+            request = json.loads(line)
+            token, argv = request["token"], request["argv"]
+            if not (re.fullmatch(r"[0-9a-f]{32}", token) and isinstance(argv, list) and all(isinstance(a, str) for a in argv)):
+                return
+        except (ValueError, KeyError, TypeError):
+            return
+        code = execute(argv)
+        sys.stdout.write(f"\n\x1ePKGM {token} {code}\n")
+        sys.stdout.flush()
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["session"]:
+        session()
+    else:
+        sys.exit(execute(sys.argv[1:]))

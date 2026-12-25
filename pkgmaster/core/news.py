@@ -20,6 +20,17 @@ GUIDE = (
 )
 
 NEWS = (
+    ("0.20.0", (
+        ("The password is asked once, not at every operation.", "Hasło podajesz raz, nie przy każdej operacji."),
+        ("Profiles: only well-known programs are ticked; groups and a description after clicking a card.",
+         "Profile: zaznaczone tylko znane programy; grupy i opis po kliknięciu karty."),
+        ("Before installing: download size, disk space and programs left out. A failed step can be skipped.",
+         "Przed instalacją: rozmiar pobierania, miejsce na dysku i pominięte programy. Nieudany krok można pominąć."),
+        ("Drivers tab (NVIDIA, codecs), update everything, notifications, moving to a new system.",
+         "Zakładka Sterowniki (NVIDIA, kodeki), aktualizacja wszystkiego, powiadomienia, przenoszenie na nowy system."),
+        ("Icons: a letter instead of a blank page for programs not installed yet.",
+         "Ikony: literka zamiast pustej kartki przy programach jeszcze niezainstalowanych."),
+    )),
     ("0.19.0", (("Themes, own colours, contrast and text size", "Motywy, własne kolory, kontrast i wielkość liter"),
                 ("Settings with a section list and search", "Ustawienia z listą sekcji i wyszukiwarką"),
                 ("No more popup windows", "Koniec z wyskakującymi okienkami"),

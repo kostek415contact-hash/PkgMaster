@@ -1,4 +1,10 @@
 # Changelog
+## 0.20.0
+- One authorisation per program run (helper session); optional "ask every time".
+- Profiles: shorter ticked base, game groups, program details, profile install skips missing RPMs.
+- Operation summary, skip a failed step, notifications, update everything.
+- Drivers tab (NVIDIA, codecs), moving to a new system, letter icons.
+
 ## 0.19.0
 
 - Grafit's themes, own colours, contrast and text size.

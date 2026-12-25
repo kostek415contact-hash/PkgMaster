@@ -27,7 +27,7 @@ class MainWindow(Shell):
         self.download = DownloadPage(lambda: self.installed.packages)
         self.operations = OperationsPage()
         self.maintenance = MaintenancePage()
-        self.settings = SettingsPage()
+        self.settings = SettingsPage(lambda: self.installed.packages)
         self.profiles = ProfilesPage(lambda: self.installed.packages)
         self.external = ExternalPage()
         self.history = HistoryPage()
@@ -67,6 +67,7 @@ class MainWindow(Shell):
         self.installed.find_online.connect(self.find_online)
         self.settings.wizard.connect(self.assistant)
         self.settings.restart.connect(self.start_again)
+        self.settings.imported.connect(self.show_imported)
         self.wizard.done.connect(self.assisted)
         self.installed.loaded.connect(self.download.show_rows)
         self.settings.update_box.found.connect(
@@ -87,6 +88,10 @@ class MainWindow(Shell):
     def find_online(self, name):
         self.setCurrentWidget(self.download)
         self.download.look_for(name)
+
+    def show_imported(self):
+        self.profiles.reload(tr("moved"))
+        self.setCurrentWidget(self.profiles)
 
     def assistant(self):
         self.wizard.start()

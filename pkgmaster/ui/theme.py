@@ -162,6 +162,8 @@ QMenu::item:selected{background:#333333}
 QFrame#ask,QFrame#ask QWidget{background:#232323}
 QFrame#ask{border:1px solid #6f8fb0;border-radius:14px}
 QFrame#ask QPushButton#primary{background:#6f8fb0}
+QPushButton#chip{border:1px solid #2b2b2b;border-radius:13px;padding:4px 14px}
+QPushButton#chip:checked{background:#2f3a46;border-color:#6f8fb0}
 QFrame#setnav,QFrame#setnav QWidget{background:#212121}
 QFrame#setnav{border-radius:16px}
 QListWidget#setlist::item{padding:6px 8px}
