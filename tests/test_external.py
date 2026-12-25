@@ -1,6 +1,6 @@
 import os, tempfile, unittest
 from pathlib import Path
-from pkgmaster import external as x
+from pkgmaster.core import external as x
 
 class ExternalTest(unittest.TestCase):
     def test_url(self):

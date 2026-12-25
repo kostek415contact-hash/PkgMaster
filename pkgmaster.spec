@@ -1,5 +1,5 @@
 Name:           pkgmaster
-Version:        0.17.0
+Version:        0.18.0
 Release:        1
 Summary:        Package manager helper for Fedora KDE
 License:        GPL-3.0-or-later
@@ -15,8 +15,7 @@ Requires:       git-core
 Lists RPM, Flatpak, Snap and AppImage software. Installs and removes after confirmation.
 
 %install
-mkdir -p %{buildroot}/usr/share/pkgmaster/pkgmaster
-install -m644 %{src}/pkgmaster/*.py %{buildroot}/usr/share/pkgmaster/pkgmaster/
+(cd %{src} && find pkgmaster -name '*.py' -exec install -Dm644 {} %{buildroot}/usr/share/pkgmaster/{} \;)
 install -Dm755 %{src}/data/pkgmaster.sh %{buildroot}/usr/bin/pkgmaster
 install -Dm644 %{src}/data/pkgmaster.desktop %{buildroot}/usr/share/applications/pkgmaster.desktop
 install -Dm644 %{src}/data/pkgmaster.svg %{buildroot}/usr/share/icons/hicolor/scalable/apps/pkgmaster.svg

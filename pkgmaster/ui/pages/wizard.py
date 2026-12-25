@@ -1,27 +1,13 @@
 """First-run assistant: sources, profiles, a few settings, then one installation queue."""
 import os
-from PyQt6.QtCore import QSettings, Qt
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QCheckBox, QLabel, QListWidget, QListWidgetItem, QVBoxLayout, QWizard, QWizardPage
-from . import about, maintenance, profiles, services
-from .i18n import tr
-from .ops import HELPER
-from .profiles_view import FLATHUB
-from .scanner import run
-
-def commands(add_fusion, add_flathub, chosen, packages):
-    """Queue of commands for the chosen profile names."""
-    queue = [[*HELPER, "run", "rpmfusion"]] if add_fusion else []
-    if add_flathub:
-        queue.append(FLATHUB)
-    rpms, flatpaks = [], []
-    for key in chosen:
-        r, f = profiles.missing(profiles.clean(profiles.BUILTIN[key]), packages)
-        rpms += [n for n in r if n not in rpms]
-        flatpaks += [n for n in f if n not in flatpaks]
-    if rpms:
-        queue.append([*HELPER, "run", "setup", *rpms])
-    queue += [["flatpak", "install", "-y", "--noninteractive", "flathub", n] for n in flatpaks]
-    return queue
+from ...core import about, maintenance, profiles, services
+from ...core.commands import wizard_queue
+from ...core.scanner import run
+from ...i18n import tr
+from .. import tasks
+from ..store import settings
 
 class Wizard(QWizard):
     def __init__(self, packages, parent=None):
@@ -35,7 +21,8 @@ class Wizard(QWizard):
         if os.path.exists("/etc/yum.repos.d/rpmfusion-free.repo"):
             self.fusion.setChecked(False)
             self.fusion.setEnabled(False)
-        self.flathub = QCheckBox("Flathub", checked="flathub" not in run(["flatpak", "remotes"]))
+        self.flathub = QCheckBox("Flathub", checked=True)
+        tasks.run(lambda: run(["flatpak", "remotes"]), self.known_remotes)
         box.addWidget(self.fusion)
         box.addWidget(self.flathub)
         box = self.page("w_profiles", "w_profiles_hint")
@@ -48,10 +35,14 @@ class Wizard(QWizard):
         self.list.setWordWrap(True)
         box.addWidget(self.list)
         box = self.page("w_settings", "w_settings_hint")
-        self.background = QCheckBox(tr("t_keep"), checked=QSettings("pkgmaster", "pkgmaster").value("tray", False, type=bool))
+        self.background = QCheckBox(tr("t_keep"), checked=settings().value("tray", False, type=bool))
         self.weekly = QCheckBox(tr("weekly"), checked=services.scheduled())
         box.addWidget(self.background)
         box.addWidget(self.weekly)
+
+    def known_remotes(self, remotes):
+        if "flathub" in remotes:
+            self.flathub.setChecked(False)
 
     def page(self, title, hint):
         page = QWizardPage()
@@ -64,9 +55,10 @@ class Wizard(QWizard):
     def result_queue(self):
         items = (self.list.item(i) for i in range(self.list.count()))
         chosen = [i.data(Qt.ItemDataRole.UserRole) for i in items if i.checkState() == Qt.CheckState.Checked]
-        return commands(self.fusion.isChecked(), self.flathub.isChecked(), chosen, self.packages)
+        return wizard_queue(self.fusion.isChecked(), self.flathub.isChecked(), chosen, self.packages)
 
     def apply_settings(self):
-        QSettings("pkgmaster", "pkgmaster").setValue("tray", self.background.isChecked())
+        settings().setValue("tray", self.background.isChecked())
         maintenance.background(self.background.isChecked())
-        services.schedule(self.weekly.isChecked())
+        weekly = self.weekly.isChecked()
+        tasks.run(lambda: services.schedule(weekly))

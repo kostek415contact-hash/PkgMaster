@@ -1,6 +1,6 @@
 import runpy, tempfile, unittest
 from pathlib import Path
-from pkgmaster import updater
+from pkgmaster.core import updater
 
 class UpdateTest(unittest.TestCase):
     def release(self, version, url):

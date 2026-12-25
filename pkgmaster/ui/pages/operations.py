@@ -1,43 +1,14 @@
 """Operations panel: preview with dnf, confirm, then run through pkexec."""
-import os, re, shlex, subprocess, time
+import os, shlex, time
 from PyQt6.QtCore import QProcess, QTimer, pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout, QWidget
-from . import history
-from .i18n import tr
-from .settings_view import jobs
-from .scanner import PROTECTED
+from ...core import history
+from ...core.commands import HELPER, blocked, commands, problem, speed, speed_bytes, steps
+from ...i18n import tr
+from ..chart import Chart
+from ..store import jobs
 
-HELPER = ["pkexec", "/usr/libexec/pkgmaster-helper"]
-
-def problem(output, code):
-    """Translation key that explains a failure, or None."""
-    if code in (126, 127):
-        return "err_auth"
-    for key, pattern in (("err_net", r"Curl error|Failed to download|Could not resolve"),
-                         ("err_space", r"No space left|more space"), ("err_lock", r"(?i)obtain.*lock")):
-        if re.search(pattern, output):
-            return key
-    return None
-
-def blocked(preview):
-    """Protected package names listed in a removal preview."""
-    words = (line.split()[0] for line in preview.splitlines() if line.startswith(" ") and line.split())
-    return sorted({w for w in words if PROTECTED.search(w)})
-
-def commands(action, rpms, flatpaks):
-    """flatpaks: [(app id, remote)]. Returns (dnf preview or None, commands to run)."""
-    preview, run = None, []
-    if rpms:
-        preview = [*HELPER, "preview", action, *rpms]
-        run.append([*HELPER, "run", action, *rpms])
-    for app, remote in flatpaks:
-        if action == "install":
-            run.append(["flatpak", "install", "-y", "--noninteractive", remote, app])
-        else:
-            run.append(["flatpak", "uninstall", "-y", "--noninteractive", app])
-    return preview, run
-
-class Operations(QWidget):
+class OperationsPage(QWidget):
     changed = pyqtSignal()
     updated = pyqtSignal()      # this program was updated
 
@@ -52,7 +23,7 @@ class Operations(QWidget):
         self.pending, self.heard = "", 0.0
         self.timer = QTimer(self, interval=300)
         self.timer.timeout.connect(self.tick)
-        self.confirm = QPushButton(tr("confirm"), enabled=False)
+        self.confirm = QPushButton(tr("confirm"), enabled=False, objectName="primary")
         self.cancel = QPushButton(tr("cancel"), enabled=False)
         self.dry = QCheckBox(tr("dry"))
         self.snapshot = QCheckBox(tr("snapshot"))
@@ -66,7 +37,6 @@ class Operations(QWidget):
         foot.addWidget(self.info, 1)
         foot.addWidget(self.cancel)
         foot.addWidget(self.confirm)
-        from .extras_view import Chart
         self.chart = Chart()
         for w in (self.title, self.bar, self.chart, self.log):
             box.addWidget(w)
@@ -82,8 +52,6 @@ class Operations(QWidget):
             return
         self.reset()
         self.action = action
-        if action == "remove":
-            flatpaks = [(app, self.origin(app)) for app, _ in flatpaks]
         self.entry = {"action": action, "rpms": list(rpms), "affected": [], "flatpaks": [list(f) for f in flatpaks]}
         preview, self.queue = commands(action, rpms, flatpaks)
         self.title.setText(tr("plan_" + action))
@@ -93,14 +61,6 @@ class Operations(QWidget):
             self.start(preview, self.previewed)
         else:
             self.confirm.setEnabled(not self.dry.isChecked())
-
-    @staticmethod
-    def origin(app):
-        try:
-            r = subprocess.run(["flatpak", "info", "--show-origin", app], capture_output=True, text=True, timeout=30)
-        except (OSError, subprocess.TimeoutExpired):
-            return "flathub"
-        return r.stdout.strip() or "flathub"
 
     def task(self, key, preview, run):
         if self.busy():
@@ -157,19 +117,18 @@ class Operations(QWidget):
         self.output = (self.output + text)[-400_000:]
         if text.strip():
             self.log.appendPlainText(text.rstrip())
-        steps = re.findall(r"\[\s*(\d+)/(\d+)\]", self.output[-2000:])
-        if steps:
-            done, total = map(int, steps[-1])
+        counted = steps(self.output)
+        if counted:
+            done, total = counted
             self.bar.setRange(0, total)
             self.bar.setValue(done)
-        speed = re.findall(r"[\d.]+ [KMG]i?B/s", self.output[-2000:])
+        rate = speed(self.output)
         passed = int(time.monotonic() - self.began)
-        if speed and text.strip():
-            from .extras_view import speed_bytes
-            self.chart.add(speed_bytes(speed[-1]))
+        if rate and text.strip():
+            self.chart.add(speed_bytes(rate))
         quiet = int(time.monotonic() - self.heard)
-        self.info.setText(tr("elapsed", passed // 60, passed % 60) + (f" · {speed[-1]}" if speed else ""))
-        if steps and 0 < done < total:
+        self.info.setText(tr("elapsed", passed // 60, passed % 60) + (f" · {rate}" if rate else ""))
+        if counted and 0 < done < total:
             left = int(passed * (total - done) / done)
             self.info.setText(self.info.text() + " · " + tr("left", left // 60, left % 60))
         if quiet > 30:

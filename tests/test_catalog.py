@@ -1,6 +1,6 @@
 import unittest
-from pkgmaster import catalog
-from pkgmaster.scanner import Package
+from pkgmaster.core import catalog
+from pkgmaster.core.scanner import Package
 
 class CatalogTest(unittest.TestCase):
     def test_search_reports_failures(self):

@@ -1,5 +1,5 @@
 """Plain-language descriptions of programs, repositories and services (English, Polish)."""
-from .i18n import LANG
+from ..i18n import LANG
 
 def _pick(pair):
     return pair[1] if LANG == "pl" else pair[0]

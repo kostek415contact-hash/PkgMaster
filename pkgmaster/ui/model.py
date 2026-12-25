@@ -1,8 +1,8 @@
 """Table model of installed packages: only the rows on screen are ever drawn."""
 from PyQt6.QtCore import QAbstractTableModel, QModelIndex, Qt
 from PyQt6.QtGui import QColor
-from . import icons, theme
-from .i18n import tr
+from . import icons
+from ..i18n import tr
 
 COLUMNS = ("name", "source", "size", "category", "rating", "hardware")
 COLORS = {"system": "#9a9a9a", "unneeded": "#e3c58a", "optional": "#9db6d0", "mine": "#8fb89a",

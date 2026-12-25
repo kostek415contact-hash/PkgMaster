@@ -1,33 +1,24 @@
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
-from .catalog import install_command, search
-from .i18n import tr
-from .icons import icon
+from ...core.catalog import install_command, search
+from ...i18n import tr
+from .. import tasks, theme
+from ..icons import icon
 
-class Search(QThread):
-    done = pyqtSignal(list, list)
-    def __init__(self, text):
-        super().__init__()
-        self.text = text
-    def run(self):
-        self.done.emit(*search(self.text))
-
-class Download(QWidget):
+class DownloadPage(QWidget):
     install = pyqtSignal(str, list, list)
     def __init__(self):
         super().__init__()
-        self.worker = None
         self.field = QLineEdit(placeholderText=tr("find"))
         self.go = QPushButton(tr("search"))
         self.copy = QPushButton(tr("copy"), enabled=False)
         self.status = QLabel()
-        self.apply = QPushButton(tr("install"), enabled=False)
+        self.apply = QPushButton(tr("install"), enabled=False, objectName="primary")
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels([tr(k) for k in ("name", "source", "size", "summary")])
         self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
-        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        theme.setup_table(self.table)
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         top, foot, box = QHBoxLayout(), QHBoxLayout(), QVBoxLayout(self)
         top.addWidget(self.field, 1)
@@ -40,19 +31,21 @@ class Download(QWidget):
         box.addLayout(foot)
         self.go.clicked.connect(self.start)
         self.field.returnPressed.connect(self.start)
-        self.table.verticalHeader().hide()
         self.table.itemSelectionChanged.connect(self.picked)
         self.apply.clicked.connect(self.ask_install)
         self.copy.clicked.connect(self.copy_command)
 
     def start(self):
-        if self.worker and self.worker.isRunning():
+        if not self.go.isEnabled():
             return
         self.go.setEnabled(False)
         self.status.setText(tr("searching"))
-        self.worker = Search(self.field.text())
-        self.worker.done.connect(self.fill)
-        self.worker.start()
+        text = self.field.text()
+        tasks.run(lambda: search(text), lambda found: self.fill(*found), lambda error: self.fill([], [error]))
+
+    def look_for(self, name):
+        self.field.setText(name)
+        self.start()
 
     def fill(self, rows, failed):
         self.go.setEnabled(True)

@@ -40,6 +40,13 @@ Release: bump the version in `pkgmaster.spec` and `pkgmaster/__init__.py`, then 
 ## Status
 Beta. Not yet tested on a clean Fedora 45 installation.
 
+## Code layout
+
+- `pkgmaster/core/` - reading the system, parsing, commands. No Qt.
+- `pkgmaster/ui/` - main window, theme, shared widgets, background tasks.
+- `pkgmaster/ui/pages/` - one module per page.
+- `data/` - launcher, privileged helper, polkit policy, icon.
+
 ## Po polsku
 PkgMaster (w programie: PakietMistrz) instaluje, usuwa i konserwuje oprogramowanie na Fedorze KDE.
 Pobierz `.rpm` z zakładki Releases i zainstaluj: `sudo dnf install ./pkgmaster-*.noarch.rpm`.

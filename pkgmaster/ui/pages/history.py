@@ -1,9 +1,10 @@
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QHeaderView, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
-from .history import inverse, load
-from .i18n import tr
+from ...core.history import inverse, load
+from ...i18n import tr
+from .. import theme
 
-class History(QWidget):
+class HistoryPage(QWidget):
     undo = pyqtSignal(str, list, list)
 
     def __init__(self):
@@ -11,8 +12,7 @@ class History(QWidget):
         self.table = QTableWidget(0, 3)
         self.table.setHorizontalHeaderLabels([tr(k) for k in ("when", "action", "packages")])
         self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
-        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        theme.setup_table(self.table)
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self.button = QPushButton(tr("undo"), enabled=False)
         box = QVBoxLayout(self)

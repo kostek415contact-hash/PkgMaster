@@ -1,7 +1,7 @@
 """Optional services (allow-list) and the weekly update check."""
 import shutil, subprocess
 from pathlib import Path
-from .i18n import tr
+from ..i18n import tr
 from .scanner import run
 
 OPTIONAL = ("cups.service", "bluetooth.service", "ModemManager.service", "avahi-daemon.service",

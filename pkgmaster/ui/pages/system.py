@@ -1,48 +1,20 @@
-"""Settings groups: appearance, KDE themes, automatic updates, program update; speed chart."""
+"""Groups of the settings page: look, KDE themes, automatic updates, program update."""
 import re
-from PyQt6.QtCore import QPointF, QProcess, QSettings, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QPainter, QPen, QPolygonF
-from PyQt6.QtWidgets import (QApplication, QFileDialog, QFormLayout, QGroupBox, QLabel,
-    QMessageBox, QPushButton, QWidget)
-from . import __version__, theme, updater
-from .external_view import Job
-from .i18n import tr
-from .scanner import run
-from .widgets import Combo
-
-class Chart(QWidget):
-    def __init__(self):
-        super().__init__()
-        self.values = []
-        self.setMinimumHeight(90)
-
-    def add(self, value):
-        self.values = (self.values + [value])[-120:]
-        self.update()
-
-    def clear(self):
-        self.values = []
-        self.update()
-
-    def paintEvent(self, event):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        top = max(self.values, default=0) or 1
-        p.drawText(8, 16, f"{tr('peak')}: {top / 1e6:.2f} MB/s" if self.values else tr("speed"))
-        step = self.width() / 119
-        points = [QPointF(i * step, self.height() - 4 - v / top * (self.height() - 28)) for i, v in enumerate(self.values)]
-        p.setPen(QPen(QColor(theme.accent()), 2))
-        p.drawPolyline(QPolygonF(points))
-
-def speed_bytes(text):
-    """'1.4 MiB/s' -> bytes per second."""
-    m = re.match(r"([\d.]+) ([KMG])i?B/s", text)
-    return float(m[1]) * 1024 ** ("KMG".index(m[2]) + 1) if m else 0
+from PyQt6.QtCore import QProcess, pyqtSignal
+from PyQt6.QtWidgets import (QApplication, QFileDialog, QFormLayout, QGroupBox, QLabel, QMessageBox,
+    QPushButton)
+from ... import __version__
+from ...core import updater
+from ...core.scanner import run
+from ...i18n import tr
+from .. import tasks, theme
+from ..store import settings
+from ..widgets import Combo
 
 def appearance():
     group = QGroupBox(tr("look"))
     form = QFormLayout(group)
-    store = QSettings("pkgmaster", "pkgmaster")
+    store = settings()
     for key, label, choices in (("mode", "mode", (("dark", tr("dark")), ("light", tr("light")))),
                                 ("accent", "accent", tuple(zip(theme.ACCENTS, (tr("blue"), tr("violet"),
                                                                                tr("green"), tr("orange")))))):
@@ -73,16 +45,12 @@ def kde_themes():
             else:
                 current = run(["kreadconfig6", "--file", "kdeglobals", "--group", "KDE", "--key", "LookAndFeelPackage"]).strip()
             return re.findall(p, text, re.M), current
-        def fill(result, error, b=box):
-            if result and result[0]:
+        def fill(result, b=box):
+            if result[0]:
                 b.addItems(result[0])
                 b.setCurrentIndex(max(0, b.findText(result[1])))
                 b.setEnabled(True)
-        job = Job(load)
-        job.done.connect(fill)
-        job.setParent(group)
-        job.start()
-        QApplication.instance().aboutToQuit.connect(job.wait)
+        tasks.run(load, fill)
         def apply(index, b=box, t=tool):
             if index > 0:
                 QProcess.startDetached(t, [b.currentText()] if "color" in t else ["-a", b.currentText()])
@@ -108,14 +76,10 @@ def auto_update():
         enabled = run(["systemctl", "is-enabled", "pkgmaster-autoupdate.timer"]).strip() == "enabled"
         return ("daily" if "daily" in state else "weekly") if enabled else "off"
     box.setEnabled(False)
-    def show(value, error):
+    def show(value):
         box.setCurrentIndex(max(0, box.findData(value)))
         box.setEnabled(True)
-    job = Job(read)
-    job.setParent(group)
-    job.done.connect(show)
-    job.start()
-    QApplication.instance().aboutToQuit.connect(job.wait)
+    tasks.run(read, show)
     process = QProcess(group)
     def apply(_):
         process.start("pkexec", ["/usr/libexec/pkgmaster-helper", "autoupdate", box.currentData()])
@@ -143,13 +107,11 @@ class SelfUpdate(QGroupBox):
         self.look()
 
     def busy(self):
-        return bool(self.job and self.job.isRunning())
+        return bool(self.job and self.job.busy())
 
     def start(self, work, then):
         if not self.busy():
-            self.job = Job(work)
-            self.job.done.connect(lambda result, error: self.label.setText(error) if error else then(result))
-            self.job.start()
+            self.job = tasks.run(work, then, self.label.setText)
 
     def look(self):
         self.start(updater.latest, self.show_release)

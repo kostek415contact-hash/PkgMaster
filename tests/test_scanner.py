@@ -1,5 +1,6 @@
 import unittest
-from pkgmaster import scanner, i18n
+from pkgmaster.core import scanner
+from pkgmaster import i18n
 
 class ScannerTest(unittest.TestCase):
     def test_rpm(self):

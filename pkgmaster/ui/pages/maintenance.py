@@ -1,42 +1,36 @@
-from PyQt6.QtCore import Qt, QProcess, QThread, pyqtSignal
-from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QProgressBar, QPushButton, QTabWidget, QVBoxLayout, QWidget
 from pathlib import Path
-from . import about
-from .icons import icon
-from . import maintenance as m, services as s
-from .i18n import tr
-from .ops import HELPER
-from .widgets import Switch, card
+from PyQt6.QtCore import Qt, QProcess, pyqtSignal
+from PyQt6.QtWidgets import (QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem,
+    QProgressBar, QPushButton, QTabWidget, QVBoxLayout, QWidget)
+from ...core import about, maintenance as m, services as s
+from ...core.commands import FLATPAK_UNUSED, FLATPAK_UPDATE, HELPER
+from ...i18n import tr
+from .. import tasks
+from ..icons import icon
+from ..widgets import Switch, card
 
-FLATPAK_UPDATE = ["flatpak", "update", "-y", "--noninteractive"]
-FLATPAK_UNUSED = ["flatpak", "uninstall", "--unused", "-y", "--noninteractive"]
+DISK = 3        # index of the disk usage tab
 
-class Load(QThread):
-    done = pyqtSignal(list, list, list)
-    disk = False
-    def run(self):
-        self.done.emit(m.repos(), m.disk_usage() if self.disk else [], s.services())
-
-class Maintenance(QTabWidget):
+class MaintenancePage(QTabWidget):
     request = pyqtSignal(str, object, list)     # title key, preview command, commands
 
     def __init__(self):
         super().__init__()
-        tasks = QWidget()
-        box = QVBoxLayout(tasks)
+        actions = QWidget()
+        box = QVBoxLayout(actions)
         grid = QGridLayout()
         box.addLayout(grid)
-        for n, (key, icon, preview, commands) in enumerate((
+        for n, (key, picture, preview, commands) in enumerate((
                 ("m_upgrade", "update", [*HELPER, "preview", "upgrade"], [[*HELPER, "run", "upgrade"]]),
                 ("m_flatpak", "box", None, [FLATPAK_UPDATE]),
                 ("m_clean", "broom", None, [[*HELPER, "run", "clean"]]),
                 ("m_orphans", "trash", [*HELPER, "preview", "autoremove"], [[*HELPER, "run", "autoremove"]]),
                 ("m_unused", "box", None, [FLATPAK_UNUSED]))):
             act = lambda a=(key, preview, commands): self.request.emit(a[0], a[1], list(a[2]))
-            grid.addWidget(card(icon, tr(key), tr("d" + key), tr("run"), act), n // 2, n % 2)
+            grid.addWidget(card(picture, tr(key), tr("d" + key), tr("run"), act), n // 2, n % 2)
         weekly = Switch(tr("weekly"))
         weekly.setChecked(s.scheduled())
-        weekly.toggled.connect(s.schedule)
+        weekly.toggled.connect(lambda on: tasks.run(lambda: s.schedule(on)))
         box.addWidget(weekly)
         box.addStretch()
         self.services = QListWidget()
@@ -48,7 +42,7 @@ class Maintenance(QTabWidget):
         self.technical = Switch(tr("repo_all"))
         self.technical.toggled.connect(lambda _: self.refresh())
         layout.addWidget(self.technical)
-        self.addTab(tasks, tr("m_tasks"))
+        self.addTab(actions, tr("m_tasks"))
         self.addTab(repo_page, tr("m_repos"))
         auto_page = QWidget()
         auto_box, buttons = QVBoxLayout(auto_page), QHBoxLayout()
@@ -67,14 +61,23 @@ class Maintenance(QTabWidget):
             view.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         self.change = QProcess(self)
         self.change.finished.connect(lambda *_: self.refresh())
-        # measuring folders is slow disk work: only when the page is opened
-        self.currentChanged.connect(lambda i: i == 3 and self.refresh())
         self.auto.itemChanged.connect(self.toggle_auto)
-        self.loader = Load()
-        self.loader.done.connect(self.fill)
+        # each list loads by itself: a slow dnf does not hold back the others
+        self.load_repos = tasks.Task(m.repos, self.fill_repos)
+        self.load_services = tasks.Task(s.services, self.fill_services)
+        self.load_disk = tasks.Task(m.disk_usage, self.fill_disk)
+        # measuring folders is slow disk work: only when the page is opened
+        self.currentChanged.connect(lambda i: i == DISK and self.load_disk.start())
         self.refresh()
 
     def refresh(self):
+        self.fill_autostart()
+        self.load_repos.start()
+        self.load_services.start()
+        if self.currentIndex() == DISK:
+            self.load_disk.start()
+
+    def fill_autostart(self):
         self.auto.blockSignals(True)
         self.auto.clear()
         for path, name, on in m.autostart():
@@ -82,11 +85,8 @@ class Maintenance(QTabWidget):
             item.setData(Qt.ItemDataRole.UserRole, path)
             item.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
         self.auto.blockSignals(False)
-        if not self.loader.isRunning():
-            self.loader.disk = self.currentIndex() == 3
-            self.loader.start()
 
-    def fill(self, repos, usage, units):
+    def fill_services(self, units):
         self.services.blockSignals(True)
         self.services.clear()
         for unit, on in units:
@@ -96,6 +96,8 @@ class Maintenance(QTabWidget):
             item.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
         self.services.blockSignals(False)
         self.services.setEnabled(True)
+
+    def fill_repos(self, repos):
         self.repos.blockSignals(True)
         self.repos.clear()
         for repo, name, on in repos:
@@ -107,10 +109,12 @@ class Maintenance(QTabWidget):
                 item.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
         self.repos.blockSignals(False)
         self.repos.setEnabled(True)
+
+    def fill_disk(self, usage):
         self.disk.clear()
         for size, folder in usage:
             item = QListWidgetItem(self.disk)
-            line = QProgressBar(objectName="disk", maximum=1000, value=int(1000 * size / usage[0][0]))
+            line = QProgressBar(objectName="disk", maximum=1000, value=int(1000 * size / (usage[0][0] or 1)))
             line.setFormat(f"{folder.replace(str(Path.home()), '~')}   ·   {size / 1e9:.2f} GB")
             line.setFixedHeight(30)
             item.setSizeHint(line.sizeHint())

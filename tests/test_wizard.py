@@ -1,6 +1,7 @@
 import unittest
-from pkgmaster import about, profiles, wizard
-from pkgmaster.scanner import Package as P
+from pkgmaster.core import about, profiles
+from pkgmaster.core import commands
+from pkgmaster.core.scanner import Package as P
 
 class WizardTest(unittest.TestCase):
     def test_every_profile_program_is_described(self):
@@ -9,6 +10,6 @@ class WizardTest(unittest.TestCase):
                 self.assertIn(name, about.PROGRAMS)
 
     def test_queue_skips_installed(self):
-        queue = wizard.commands(False, False, ["p_cad"], [P("kicad", "rpm")])
+        queue = commands.wizard_queue(False, False, ["p_cad"], [P("kicad", "rpm")])
         self.assertNotIn("kicad", queue[0])
         self.assertIn("freecad", queue[0])

@@ -1,5 +1,5 @@
 import runpy, unittest
-from pkgmaster import ops
+from pkgmaster.core import commands as ops
 
 class OpsTest(unittest.TestCase):
     def test_helper_refuses_unsafe_requests(self):

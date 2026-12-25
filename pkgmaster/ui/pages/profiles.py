@@ -2,17 +2,17 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QIcon
 from PyQt6.QtWidgets import (QFileDialog, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QListWidget,
     QListWidgetItem, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
-from . import about, profiles, theme
-from .icons import icon, index
-from .i18n import tr
-from .ops import HELPER
+from ...core import about, profiles
+from ...core.commands import FLATHUB, HELPER
+from ...i18n import tr
+from .. import theme
+from ..icons import icon, index
 
-FLATHUB = ["flatpak", "remote-add", "--if-not-exists", "flathub", "https://dl.flathub.org/repo/flathub.flatpakrepo"]
 ICONS = {"p_games": "applications-games", "p_office": "applications-office", "p_media": "applications-multimedia",
          "p_graphics": "applications-graphics", "p_dev": "applications-development",
          "p_cad": "applications-engineering", "p_net": "applications-internet", "p_tools": "applications-utilities"}
 
-class Profiles(QWidget):
+class ProfilesPage(QWidget):
     install = pyqtSignal(str, list, list)
     task = pyqtSignal(str, object, list)
 
@@ -46,12 +46,7 @@ class Profiles(QWidget):
         head.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         head.setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)
         self.table.setColumnWidth(0, 250)
-        self.table.verticalHeader().hide()
-        self.table.verticalHeader().setDefaultSectionSize(42)
-        self.table.setVerticalScrollMode(QTableWidget.ScrollMode.ScrollPerPixel)
-        self.table.setShowGrid(False)
-        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        theme.setup_table(self.table)
         right.addWidget(self.table, 1)
         foot = QHBoxLayout()
         self.button(foot, "p_add", "list-add", self.add)

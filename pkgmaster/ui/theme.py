@@ -1,11 +1,9 @@
 """Graphite look of the Grafit family: dark, calm, rounded, muted blue."""
 import re
-from html import escape
-from PyQt6.QtCore import QSettings, Qt
+from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QPainter
-from PyQt6.QtWidgets import (QApplication, QLabel, QStyle, QStyledItemDelegate,
-    QStyleOptionViewItem)
-from .i18n import tr
+from PyQt6.QtWidgets import QApplication, QStyle, QStyledItemDelegate, QStyleOptionViewItem
+from .store import settings
 
 # Graphite colours shared with the Grafit application
 STYLE = """
@@ -82,7 +80,7 @@ LIGHT = {"#1a1a1a": "#f7f7f5", "#212121": "#ededea", "#222222": "#ffffff", "#232
 ACCENTS = ("#6f8fb0", "#a583c6", "#7fa86b", "#d9822b")     # the first one is Grafit's blue
 
 def setting(key, default):
-    return QSettings("pkgmaster", "pkgmaster").value(key, default)
+    return settings().value(key, default)
 
 def light():
     return setting("mode", "dark") == "light"
@@ -128,37 +126,11 @@ class Pill(QStyledItemDelegate):
         painter.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
         painter.restore()
 
-def describe(p):
-    rows = (("source", p.source), ("version", p.version or "—"), ("size", f"{p.size / 1e6:.1f} MB" if p.size else "—"),
-            ("category", tr(p.category)), ("rating", tr(p.rating)))
-    return (f"<h3>{escape(p.name)}</h3><p>{escape(p.summary)}</p>"
-            + "".join(f"<p><b>{escape(tr(k))}:</b> {escape(str(v))}</p>" for k, v in rows))
-
-def decorate(window, download, operations, external):
-    for button in (window.button, download.apply, operations.confirm, external.go):
-        button.setObjectName("primary")
-    for table in (window.table, download.table):
-        table.verticalHeader().hide()
-        table.verticalHeader().setDefaultSectionSize(42)
-        table.setShowGrid(False)
-        table.setSelectionBehavior(table.SelectionBehavior.SelectRows)
-        table.setVerticalScrollMode(table.ScrollMode.ScrollPerPixel)
-    pill = Pill(window.table)
-    for column in (4, 5):
-        window.table.setItemDelegateForColumn(column, pill)
-    details = QLabel(objectName="details", wordWrap=True)
-    details.setFixedWidth(280)
-    details.setAlignment(Qt.AlignmentFlag.AlignTop)
-    details.setTextFormat(Qt.TextFormat.RichText)
-    window.middle.addWidget(details)
-
-    def clear():
-        details.setText(f"<p>{escape(tr('pick_one'))}</p>")
-
-    def show(index, *_):
-        package = index.data(Qt.ItemDataRole.UserRole)
-        details.setText(describe(package)) if package else clear()
-
-    window.table.selectionModel().currentRowChanged.connect(show)
-    window.model.modelReset.connect(clear)
-    clear()
+def setup_table(table):
+    """The same look and smooth scrolling for every table."""
+    table.verticalHeader().hide()
+    table.verticalHeader().setDefaultSectionSize(42)
+    table.setShowGrid(False)
+    table.setEditTriggers(table.EditTrigger.NoEditTriggers)
+    table.setSelectionBehavior(table.SelectionBehavior.SelectRows)
+    table.setVerticalScrollMode(table.ScrollMode.ScrollPerPixel)

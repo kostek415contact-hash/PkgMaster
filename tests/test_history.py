@@ -1,7 +1,7 @@
 import tempfile, unittest
 from pathlib import Path
-from pkgmaster import history
-from pkgmaster.scanner import Package as P
+from pkgmaster.core import history
+from pkgmaster.core.scanner import Package as P
 
 class HistoryTest(unittest.TestCase):
     def test_undo_restores_everything_removed(self):

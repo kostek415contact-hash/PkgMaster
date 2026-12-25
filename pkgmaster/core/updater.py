@@ -1,7 +1,7 @@
 """Updates of this program from GitHub releases."""
 import hashlib, json, re, urllib.request
 from pathlib import Path
-from . import __version__
+from .. import __version__
 
 REPO = "kostek415contact-hash/PkgMaster"
 PREFIX = f"https://github.com/{REPO}/releases/download/"

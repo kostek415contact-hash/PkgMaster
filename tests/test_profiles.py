@@ -1,6 +1,6 @@
 import runpy, unittest
-from pkgmaster import profiles, services
-from pkgmaster.scanner import Package as P
+from pkgmaster.core import profiles, services
+from pkgmaster.core.scanner import Package as P
 
 class ProfileTest(unittest.TestCase):
     def test_foreign_file_is_filtered(self):

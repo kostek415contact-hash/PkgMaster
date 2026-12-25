@@ -1,32 +1,30 @@
 import tarfile
-from PyQt6.QtCore import QSettings, pyqtSignal
-from PyQt6.QtWidgets import (QApplication, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
-    QPushButton, QTabWidget, QVBoxLayout, QWidget)
-from . import kde, maintenance
-from .external_view import Job
-from .widgets import Combo, Switch
-from .i18n import tr
+from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtWidgets import (QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QPushButton,
+    QTabWidget, QVBoxLayout, QWidget)
+from ...core import kde, maintenance
+from ...i18n import tr
+from .. import tasks
+from ..store import jobs, settings
+from ..widgets import Combo, Switch
+from . import system
 
-def jobs():
-    return max(1, min(20, QSettings("pkgmaster", "pkgmaster").value("jobs", 5, type=int)))
-
-class Settings(QWidget):
+class SettingsPage(QWidget):
     wizard = pyqtSignal()
 
     def __init__(self):
         super().__init__()
-        from . import extras_view as e
         program, desktop = QGroupBox(tr("g_program")), QGroupBox(tr("kde"))
         form, box = QFormLayout(program), QVBoxLayout(desktop)
         count = Combo()
         count.addItems([str(n) for n in range(1, 21)])
         count.setCurrentIndex(jobs() - 1)
-        store = QSettings("pkgmaster", "pkgmaster")
+        store = settings()
         count.currentIndexChanged.connect(lambda i: store.setValue("jobs", i + 1))
         form.addRow(tr("jobs"), count)
         tray = Switch(tr("t_keep"), checked=store.value("tray", False, type=bool))
         def background(on):
-            QSettings("pkgmaster", "pkgmaster").setValue("tray", on)
+            settings().setValue("tray", on)
             maintenance.background(on)
         tray.toggled.connect(background)
         form.addRow(tray)
@@ -38,12 +36,9 @@ class Settings(QWidget):
             check.setEnabled(False)         # until the current value is read
             box.addWidget(check)
             self.switches.append(check)
-        self.reader = None
         if kde.available():                 # reading takes a process per setting: not on the UI thread
-            self.reader = Job(lambda: [kde.read(f, g, e, d) != off for _, f, g, e, d, _, off in kde.SETTINGS])
-            self.reader.done.connect(self.show_kde)
-            self.reader.start()
-            QApplication.instance().aboutToQuit.connect(self.reader.wait)
+            tasks.run(lambda: [kde.read(f, g, e, d) != off for _, f, g, e, d, _, off in kde.SETTINGS],
+                      self.show_kde, self.status.setText)
         row = QHBoxLayout()
         for key, action in (("k_backup", self.save), ("k_restore", self.load)):
             button = QPushButton(tr(key))
@@ -51,13 +46,13 @@ class Settings(QWidget):
             row.addWidget(button)
         box.addLayout(row)
         box.addWidget(self.status)
-        self.update_box = e.SelfUpdate()
+        self.update_box = system.SelfUpdate()
         again = QPushButton(tr("w_again"))
         again.clicked.connect(lambda _: self.wizard.emit())
         form.addRow(again)
         pages = QTabWidget()
-        for title, hint, groups in (("g_program", "h_program", (program, e.appearance(), self.update_box)),
-                                    ("g_system", "h_system", (desktop, e.kde_themes(), e.auto_update()))):
+        for title, hint, groups in (("g_program", "h_program", (program, system.appearance(), self.update_box)),
+                                    ("g_system", "h_system", (desktop, system.kde_themes(), system.auto_update()))):
             page = QWidget()
             column = QVBoxLayout(page)
             column.addWidget(QLabel(tr(hint), objectName="hint", wordWrap=True))
@@ -68,10 +63,7 @@ class Settings(QWidget):
             pages.addTab(page, tr(title))
         QVBoxLayout(self).addWidget(pages)
 
-    def show_kde(self, states, error):
-        if error:
-            self.status.setText(error)
-            return
+    def show_kde(self, states):
         for check, on, (_, file, group, entry, _, yes, no) in zip(self.switches, states, kde.SETTINGS):
             check.setChecked(on)
             check.setEnabled(True)

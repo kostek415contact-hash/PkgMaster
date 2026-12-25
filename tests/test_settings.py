@@ -1,6 +1,6 @@
 import runpy, tempfile, unittest
 from pathlib import Path
-from pkgmaster import kde, maintenance as m
+from pkgmaster.core import kde, maintenance as m
 
 class SettingsTest(unittest.TestCase):
     def test_jobs(self):

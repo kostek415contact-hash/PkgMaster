@@ -1,22 +1,12 @@
-import re, shlex, shutil, subprocess
-from PyQt6.QtCore import QThread, pyqtSignal
+import shlex, shutil, subprocess
+from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
     QListWidgetItem, QPlainTextEdit, QPushButton, QTabWidget, QTextBrowser, QVBoxLayout, QWidget)
-from . import external as x
-from .i18n import tr
+from ...core import external as x
+from ...i18n import tr
+from .. import tasks
 
-class Job(QThread):
-    done = pyqtSignal(object, str)
-    def __init__(self, work):
-        super().__init__()
-        self.work = work
-    def run(self):
-        try:
-            self.done.emit(self.work(), "")
-        except Exception as error:      # network, git or disk: show it, do not crash
-            self.done.emit(None, str(error))
-
-class External(QWidget):
+class ExternalPage(QWidget):
     changed = pyqtSignal()
 
     def __init__(self):
@@ -72,15 +62,13 @@ class External(QWidget):
         self.clear()
 
     def busy(self):
-        return bool(self.job and self.job.isRunning())
+        return bool(self.job and self.job.busy())
 
     def run(self, work, then):
         if self.busy():
             return
         self.verdict.setText(tr("x_working"))
-        self.job = Job(work)
-        self.job.done.connect(lambda result, error: self.verdict.setText(error) if error else then(result))
-        self.job.start()
+        self.job = tasks.run(work, then, self.verdict.setText)
 
     def clear(self):
         self.blocked, self.script = True, None

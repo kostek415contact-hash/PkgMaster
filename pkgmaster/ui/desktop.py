@@ -1,11 +1,14 @@
 """Tray icon, notifications and keyboard shortcuts."""
-from PyQt6.QtCore import QSettings, QTimer
+from PyQt6.QtCore import QTimer
 from PyQt6.QtGui import QIcon, QKeySequence, QShortcut
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
-from .i18n import tr
+from ..core.services import check
+from ..i18n import tr
+from . import tasks
+from .store import settings
 
 def keep_in_tray():
-    return QSystemTrayIcon.isSystemTrayAvailable() and QSettings("pkgmaster", "pkgmaster").value("tray", False, type=bool)
+    return QSystemTrayIcon.isSystemTrayAvailable() and settings().value("tray", False, type=bool)
 
 def setup(tabs, window, download, operations, busy):
     def keys(sequence, action):
@@ -46,15 +49,8 @@ def setup(tabs, window, download, operations, busy):
     tray.setContextMenu(menu)
     tray.activated.connect(lambda reason: reason == QSystemTrayIcon.ActivationReason.Trigger and show())
     tray.show()
-    from .external_view import Job
-    from .services import check
-    jobs = []
-    def look():
-        if keep_in_tray() and not (jobs and jobs[-1].isRunning()):
-            jobs[:] = [Job(check)]
-            jobs[-1].start()
+    updates = tasks.Task(check)
     timer = QTimer(tabs, interval=6 * 3600 * 1000)
-    timer.timeout.connect(look)
+    timer.timeout.connect(lambda: keep_in_tray() and not updates.busy() and updates.start())
     timer.start()
-    QApplication.instance().aboutToQuit.connect(lambda: [j.wait() for j in jobs])
     operations.changed.connect(lambda: tabs.isActiveWindow() or tray.showMessage("pkgmaster", operations.title.text()))

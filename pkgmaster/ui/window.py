@@ -1,0 +1,117 @@
+"""The main window: creates the pages and connects them to each other."""
+import subprocess
+from PyQt6.QtCore import QTimer
+from PyQt6.QtWidgets import QApplication, QScrollArea
+from .. import __version__
+from ..core.scanner import run
+from ..i18n import tr
+from . import desktop, tasks
+from .shell import Shell
+from .store import settings
+from .pages.download import DownloadPage
+from .pages.external import ExternalPage
+from .pages.history import HistoryPage
+from .pages.installed import InstalledPage
+from .pages.maintenance import MaintenancePage
+from .pages.operations import OperationsPage
+from .pages.profiles import ProfilesPage
+from .pages.settings import SettingsPage
+from .pages.wizard import Wizard
+
+class MainWindow(Shell):
+    def __init__(self):
+        super().__init__()
+        self.instance = None                # the single-instance server, set by the start code
+        self.installed = InstalledPage()
+        self.download = DownloadPage()
+        self.operations = OperationsPage()
+        self.maintenance = MaintenancePage()
+        self.settings = SettingsPage()
+        self.profiles = ProfilesPage(lambda: self.installed.packages)
+        self.external = ExternalPage()
+        self.history = HistoryPage()
+        self.settings_scroll = QScrollArea(widgetResizable=True)
+        self.settings_scroll.setWidget(self.settings)
+        self.setWindowTitle(tr("title"))
+        self.brand.setText(tr("title"))
+        self.add_pages()
+        self.connect_pages()
+        self.resize(1200, 780)
+        desktop.setup(self, self.installed, self.download, self.operations, self.busy)
+
+    def add_pages(self):
+        for page, title, picture, extra in (
+                (self.installed, "installed", "list", self.installed.side),
+                (self.download, "download", "download", None),
+                (self.operations, "operations", "play", None),
+                (self.maintenance, "maintenance", "tool", None),
+                (self.settings_scroll, "settings", "settings", None),
+                (self.profiles, "profiles", "profile", None),
+                (self.external, "x_tab", "globe", None),
+                (self.history, "history", "history", None)):
+            self.addTab(page, tr(title), picture, extra)
+
+    def connect_pages(self):
+        for source in (self.installed.remove, self.download.install, self.profiles.install, self.history.undo):
+            source.connect(self.plan)
+        for source in (self.maintenance.request, self.profiles.task, self.settings.update_box.install):
+            source.connect(self.task)
+        for done in (self.maintenance.refresh, self.history.refresh, self.installed.rescan):
+            self.operations.changed.connect(done)
+        self.operations.updated.connect(self.restart)
+        self.external.changed.connect(self.installed.rescan)
+        self.installed.loaded.connect(self.profiles.refresh)
+        self.installed.find_online.connect(self.find_online)
+        self.settings.wizard.connect(self.assistant)
+        self.settings.update_box.found.connect(
+            lambda: self.setTabText(self.indexOf(self.settings_scroll), "● " + tr("settings")))
+
+    def busy(self):
+        return self.operations.busy() or self.external.busy()
+
+    # ---- requests from the pages ----
+    def plan(self, *request):
+        self.operations.plan(*request)
+        self.setCurrentWidget(self.operations)
+
+    def task(self, *request):
+        self.operations.task(*request)
+        self.setCurrentWidget(self.operations)
+
+    def find_online(self, name):
+        self.setCurrentWidget(self.download)
+        self.download.look_for(name)
+
+    def assistant(self):
+        wizard = Wizard(self.installed.packages, self)
+        if wizard.exec():
+            wizard.apply_settings()
+            queue = wizard.result_queue()
+            if queue:
+                self.task("wizard", None, queue)
+        settings().setValue("wizard_done", True)
+
+    def first_start(self):
+        if not settings().value("wizard_done", False, type=bool):
+            QTimer.singleShot(1500, self.assistant)
+
+    def restart(self):
+        """After a self-update: start the new version in place of this one."""
+        def restart_if_newer(version):
+            if version not in ("", __version__):
+                if self.instance:
+                    self.instance.close()           # let the new copy become the only one
+                subprocess.Popen(["sh", "-c", "sleep 1; exec pkgmaster"], start_new_session=True)
+                QApplication.quit()
+        tasks.run(lambda: run(["rpm", "-q", "--qf", "%{VERSION}", "pkgmaster"]), restart_if_newer)
+
+    def closeEvent(self, event):
+        # never kill a running package transaction
+        if desktop.keep_in_tray():
+            event.ignore()
+            self.hide()
+        elif self.busy():
+            event.ignore()
+        else:
+            event.accept()
+            QApplication.quit()

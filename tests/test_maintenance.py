@@ -1,6 +1,6 @@
 import runpy, tempfile, unittest
 from pathlib import Path
-from pkgmaster import maintenance as m
+from pkgmaster.core import maintenance as m
 
 class MaintenanceTest(unittest.TestCase):
     def test_repos(self):

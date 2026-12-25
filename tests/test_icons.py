@@ -1,6 +1,7 @@
 import tempfile, unittest
 from pathlib import Path
-from pkgmaster import icons, profiles
+from pkgmaster.core import profiles
+from pkgmaster.ui import icons
 
 class IconTest(unittest.TestCase):
     def test_index(self):

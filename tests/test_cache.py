@@ -1,7 +1,7 @@
 import tempfile, unittest
 from pathlib import Path
-from pkgmaster import cache, external
-from pkgmaster.scanner import Package
+from pkgmaster.core import cache, external
+from pkgmaster.core.scanner import Package
 
 class CacheTest(unittest.TestCase):
     def test_round_trip_and_readme(self):

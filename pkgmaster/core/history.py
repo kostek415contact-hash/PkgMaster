@@ -1,5 +1,5 @@
 """Operation log and duplicate detection."""
-import json, os, re, time
+import json, os, time
 from pathlib import Path
 
 PATH = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "pkgmaster/history.jsonl"

@@ -15,6 +15,7 @@ class Package:
     rating: str = "unrated"
     hardware: str = ""      # drivers only: used | unused | unknown
     mine: bool = False
+    origin: str = ""        # flatpak remote
 
 PROTECTED = re.compile(r"^(kernel($|-)|systemd|dnf|libdnf|rpm($|-libs)|glibc|NetworkManager|grub2|shim|dracut|"
     r"sudo$|polkit|bash$|selinux-policy|plasma-(desktop|workspace|login)|sddm|akmod-nvidia|kmod-nvidia|xorg-x11-drv-nvidia|flatpak($|-libs)|python3($|-libs|-pyqt6)|pkgmaster)")
@@ -105,10 +106,11 @@ def dependents(name):
 def scan_flatpak(run=run):
     result = []
     for kind, category in (("--app", "app"), ("--runtime", "library")):
-        for line in run(["flatpak", "list", kind, "--columns=application,version,size,name"]).splitlines():
+        for line in run(["flatpak", "list", kind, "--columns=application,version,size,name,origin"]).splitlines():
             f = line.split("\t")
-            if len(f) == 4:
-                result.append(Package(f[0], "flatpak", f[1], parse_size(f[2]), f[3], category))
+            if len(f) >= 4:
+                result.append(Package(f[0], "flatpak", f[1], parse_size(f[2]), f[3], category,
+                                      origin=f[4] if len(f) > 4 else ""))
     return result
 
 def scan_snap(run=run):

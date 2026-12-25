@@ -1,7 +1,7 @@
 import unittest
 from PyQt6.QtCore import Qt
-from pkgmaster.model import PackageModel
-from pkgmaster.scanner import Package as P
+from pkgmaster.ui.model import PackageModel
+from pkgmaster.core.scanner import Package as P
 
 class ModelTest(unittest.TestCase):
     def test_filter_sort_and_picks(self):

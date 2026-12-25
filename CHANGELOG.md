@@ -1,4 +1,13 @@
 # Changelog
+## 0.18.0
+
+- Code split into `core` (logic, no Qt), `ui` and `ui/pages`.
+- One way of doing background work; closing the program no longer waits for dnf or the network.
+- A scan requested while another one runs is no longer lost.
+- A finished background scan no longer resets the ticks on the Profiles page when nothing changed.
+- Repositories, services and disk usage load separately.
+- Fewer commands run on the window's thread (Flatpak remotes, update check schedule, restart).
+
 ## 0.17.0
 
 - New look matching Grafit: graphite theme, muted blue, sidebar navigation, rounded cards, on/off switches, line icons, new application icon.
