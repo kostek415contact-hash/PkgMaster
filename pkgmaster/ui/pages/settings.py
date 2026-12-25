@@ -1,73 +1,111 @@
+"""Settings: sections for this program, and separately sections that change the computer and KDE."""
 import tarfile
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import (QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QPushButton,
-    QTabWidget, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QPushButton, QWidget
 from ...core import kde, maintenance
-from ...i18n import tr
+from ...i18n import chosen, choose, tr
 from .. import tasks
+from ..rows import Combo, SettingRow, Sections, Switch
 from ..store import jobs, settings
-from ..widgets import Combo, Switch
-from . import system
+from . import appearance, system
 
-class SettingsPage(QWidget):
+def buttons(*pairs):
+    """A row of buttons: (translation key, action)."""
+    holder = QWidget()
+    row = QHBoxLayout(holder)
+    row.setContentsMargins(0, 10, 0, 0)
+    for key, action in pairs:
+        button = QPushButton(tr(key))
+        button.clicked.connect(lambda _=False, f=action: f())
+        row.addWidget(button)
+    row.addStretch()
+    return holder
+
+class SettingsPage(Sections):
     wizard = pyqtSignal()
+    restart = pyqtSignal()
 
     def __init__(self):
         super().__init__()
-        program, desktop = QGroupBox(tr("g_program")), QGroupBox(tr("kde"))
-        form, box = QFormLayout(program), QVBoxLayout(desktop)
+        self.add_group(tr("g_program"))
+        self.general(self.add(tr("s_general"), "settings", tr("h_program")))
+        appearance.build(self.add(tr("look"), "profile", tr("h_program")))
+        self.update_box = system.SelfUpdate()
+        self.add(tr("s_update"), "update").addWidget(self.update_box)
+        self.add_group(tr("g_system"))
+        self.kde(self.add(tr("kde"), "tool", tr("h_system")))
+        system.kde_themes(self.add(tr("themes"), "globe", tr("h_system")))
+        system.auto_update(self.add(tr("auto"), "history", tr("h_system")))
+
+    # ---- this program ----
+    def general(self, column):
+        store = settings()
         count = Combo()
         count.addItems([str(n) for n in range(1, 21)])
         count.setCurrentIndex(jobs() - 1)
-        store = settings()
         count.currentIndexChanged.connect(lambda i: store.setValue("jobs", i + 1))
-        form.addRow(tr("jobs"), count)
-        tray = Switch(tr("t_keep"), checked=store.value("tray", False, type=bool))
+        row = SettingRow(tr("jobs"), count, tr("d_jobs"))
+        row.default(count.currentIndex, count.setCurrentIndex, 4, count.currentIndexChanged)
+        column.addWidget(row)
+
+        tray = Switch()
+        tray.setChecked(store.value("tray", False, type=bool))
         def background(on):
             settings().setValue("tray", on)
             maintenance.background(on)
         tray.toggled.connect(background)
-        form.addRow(tray)
-        form.addRow(QLabel(tr("t_keys").replace(" · ", "\n"), objectName="hint"))
+        self.tray = tray
+        row = SettingRow(tr("t_keep"), tray, tr("d_tray"))
+        row.default(tray.isChecked, tray.setChecked, False, tray.toggled)
+        column.addWidget(row)
+
+        language = Combo()
+        for value, text in (("", tr("lang_auto")), ("pl", "Polski"), ("en", "English")):
+            language.addItem(text, value)
+        language.setCurrentIndex(max(0, language.findData(chosen())))
+        again = buttons(("restart", self.restart.emit))
+        again.hide()
+        def changed(_):
+            try:
+                choose(language.currentData())
+            except OSError:
+                return
+            again.show()
+        language.currentIndexChanged.connect(changed)
+        column.addWidget(SettingRow(tr("language"), language, tr("d_language")))
+        column.addWidget(again)
+        column.addWidget(buttons(("w_again", self.wizard.emit)))
+
+    def show_tray(self):
+        """The first-start page may have changed it."""
+        self.tray.blockSignals(True)
+        self.tray.setChecked(settings().value("tray", False, type=bool))
+        self.tray.blockSignals(False)
+        self.tray.update()
+
+    # ---- KDE ----
+    def kde(self, column):
         self.status = QLabel(objectName="hint", wordWrap=True)
-        self.switches = []
+        self.switches, self.rows = [], []
         for key, file, group, entry, default, on, off in kde.SETTINGS:
-            check = Switch(tr(key))
+            check = Switch()
             check.setEnabled(False)         # until the current value is read
-            box.addWidget(check)
+            row = SettingRow(tr(key), check, tr("d_kde"))
+            column.addWidget(row)
             self.switches.append(check)
+            self.rows.append(row)
         if kde.available():                 # reading takes a process per setting: not on the UI thread
             tasks.run(lambda: [kde.read(f, g, e, d) != off for _, f, g, e, d, _, off in kde.SETTINGS],
                       self.show_kde, self.status.setText)
-        row = QHBoxLayout()
-        for key, action in (("k_backup", self.save), ("k_restore", self.load)):
-            button = QPushButton(tr(key))
-            button.clicked.connect(action)
-            row.addWidget(button)
-        box.addLayout(row)
-        box.addWidget(self.status)
-        self.update_box = system.SelfUpdate()
-        again = QPushButton(tr("w_again"))
-        again.clicked.connect(lambda _: self.wizard.emit())
-        form.addRow(again)
-        pages = QTabWidget()
-        for title, hint, groups in (("g_program", "h_program", (program, system.appearance(), self.update_box)),
-                                    ("g_system", "h_system", (desktop, system.kde_themes(), system.auto_update()))):
-            page = QWidget()
-            column = QVBoxLayout(page)
-            column.addWidget(QLabel(tr(hint), objectName="hint", wordWrap=True))
-            for group in groups:
-                group.setMaximumWidth(900)
-                column.addWidget(group)
-            column.addStretch()
-            pages.addTab(page, tr(title))
-        QVBoxLayout(self).addWidget(pages)
+        column.addWidget(buttons(("k_backup", self.save), ("k_restore", self.load)))
+        column.addWidget(self.status)
 
     def show_kde(self, states):
-        for check, on, (_, file, group, entry, _, yes, no) in zip(self.switches, states, kde.SETTINGS):
+        for check, row, on, (_, file, group, entry, default, yes, no) in zip(self.switches, self.rows, states, kde.SETTINGS):
             check.setChecked(on)
             check.setEnabled(True)
             check.toggled.connect(lambda state, a=(file, group, entry), v=(yes, no): self.change(a, v[0] if state else v[1]))
+            row.default(check.isChecked, check.setChecked, default != no, check.toggled)     # KDE's own default
 
     def change(self, where, value):
         kde.write(*where, value)

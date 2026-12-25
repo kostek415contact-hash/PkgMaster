@@ -24,6 +24,7 @@ def setup(tabs, window, download, operations, busy):
 
     keys("Ctrl+F", find)
     keys("F5", window.rescan)
+    keys("F1", lambda: tabs.setCurrentWidget(tabs.help))
     keys("Delete", lambda: tabs.currentWidget() is window and window.button.isEnabled() and window.button.click())
     keys("Ctrl+Return", lambda: tabs.currentWidget() is operations and operations.confirm.click())
     for number in range(1, 10):

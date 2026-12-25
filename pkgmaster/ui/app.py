@@ -21,7 +21,7 @@ def main():
     QLocalServer.removeServer(name)
     server = QLocalServer(app)
     server.listen(name)
-    app.setStyleSheet(theme.style())        # before the widgets exist, so they are styled once
+    app.setStyleSheet(theme.style())        # before the widgets exist, so they are styled once (loads the theme)
     window = MainWindow()
     window.instance = server
     app.setQuitOnLastWindowClosed(False)    # closeEvent decides

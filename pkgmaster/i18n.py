@@ -18,7 +18,7 @@ EN = {'pick_one': 'Select a program to see its details.', 'g_system': 'System an
       "size": "Size", "category": "Category", "rating": "Rating", "all": "All", "app": "Applications",
       "driver": "Drivers", "codec": "Codecs", "library": "Libraries", "other": "Other", "system": "System",
       "unneeded": "Unneeded", "optional": "Optional", "unrated": "Not rated",
-      "scanning": "Scanning: {}", "count": "Shown: {} of {}"}
+      "scanning": "Scanning: {}", "count": "Shown: {} of {}", 'th_graphite': 'Graphite', 'th_graphite_light': 'Graphite light', 'th_christmas': 'Christmas', 'th_forest': 'Forest', 'th_ocean': 'Ocean', 'th_plum': 'Plum', 'th_black': 'Black', 'th_custom': 'Custom', 'theme': 'Theme', 'd_theme': 'A ready set of colours, or your own.', 'accent': 'Accent color', 'd_accent': 'Buttons, switches and highlights.', 'bg': 'Background', 'd_bg': 'Window colour. A light one gives a light theme.', 'fg': 'Text', 'd_fg': 'Colour of letters and icons.', 'contrast': 'Contrast', 'd_contrast': 'How strongly cards and borders stand out.', 'font': 'Text size', 'd_font': 'Text in the whole program.', 'language': 'Language', 'd_language': 'Used after the program restarts.', 'lang_auto': 'Same as the system', 'restart': 'Restart now', 's_general': 'General', 's_update': 'Program update', 'd_jobs': 'How many packages dnf downloads at the same time.', 'd_tray': 'Stays in the tray after closing and checks for updates.', 'reset': 'Restore the default', 'search_box': 'Search', 'd_kde': 'Read from your system and written at once.', 'd_auto': 'Installs updates by itself.', 'ok': 'OK', 'cancel_ask': 'Cancel', 'p_base': 'Basics only', 'p_extra': 'add-on', 'have': 'installed', 'install_one': 'Install', 'next': 'Next', 'back': 'Back', 'finish': 'Finish', 'skip': 'Skip', 'help': 'Help', 'news': "What's new", 'guide': 'Guide'}
 PL = {'pick_one': 'Wybierz program, aby zobaczyć szczegóły.', 'g_system': 'System i KDE', 'h_program': 'Te ustawienia zmieniają tylko PakietMistrza.', 'h_system': 'Te ustawienia zmieniają Twój komputer i pulpit KDE.', 'w_again': 'Uruchom kreator pierwszego uruchomienia', 'wizard': 'Pierwsze uruchomienie', 'w_sources': 'Krok 1: źródła programów', 'w_sources_hint': 'Dodatkowe miejsca, skąd pobierane są programy. Wyszarzone są już dodane.', 'w_profiles': 'Krok 2: czego potrzebujesz?', 'w_profiles_hint': 'Zaznacz dowolne zestawy. Instalowane są tylko brakujące programy. Możesz pominąć.', 'w_settings': 'Krok 3: jak działa PakietMistrz', 'w_settings_hint': 'Po kliknięciu „Zakończ” zakładka Operacje pokaże polecenia i ruszy po Twoim potwierdzeniu.', 'description': 'Opis', 'p_all': 'Zaznacz wszystko', 'p_none': 'Odznacz wszystko', 
       'sec_apps': 'Aplikacje', 'sec_system': 'System', 'flatpak': 'Flatpak, Snap, AppImage', 'k_night': 'Nocne światło', 'k_logout': 'Pytaj przed wylogowaniem', 'k_session': 'Przywracaj programy po zalogowaniu', 'repo_all': 'Pokaż repozytoria debug, source i testing', 's_cups': 'Drukowanie', 's_bluetooth': 'Bluetooth', 's_ModemManager': 'Modemy komórkowe', 's_avahi-daemon': 'Wykrywanie urządzeń w sieci', 's_abrtd': 'Zgłaszanie awarii', 's_sshd': 'Zdalne logowanie (SSH)', 'x_title': 'Instalacja z GitHuba lub pliku AppImage', 'x_steps': '1. Wklej adres i kliknij Analizuj.  2. Przeczytaj instrukcję.  3. Jeśli trzeba, dodaj pliki i uruchom.', 'x_guide': 'Instrukcja', 'x_script': 'Skrypt', 'x_noguide': 'Ten projekt nie ma pliku README.', 
       'run': 'Uruchom', 'dm_upgrade': 'Najnowsze wersje pakietów systemowych, z listą przed instalacją.', 'dm_flatpak': 'Aktualizacje programów zainstalowanych z Flatpaka.', 'dm_clean': 'Kasuje pobrane pliki pakietów i zwalnia miejsce.', 'dm_orphans': 'Pakiety, których nic już nie potrzebuje.', 'dm_unused': 'Środowiska Flatpak, z których nie korzysta żaden program.', 'g_program': 'Program', 'p_graphics': 'Grafika', 'p_cad': 'Elektronika i CAD', 'p_net': 'Internet', 'p_tools': 'Narzędzia', 'p_new': 'Nowy profil', 'p_delete': 'Usuń profil', 'p_add': 'Dodaj program', 'p_remove': 'Usuń z profilu', 'p_name': 'Nazwa profilu', 'p_own': '(mój)', 'p_status': 'Stan', 'p_have': 'zainstalowany', 'p_lack': 'brak', 'p_install': 'Zainstaluj zaznaczone ({})', 'p_export': 'Eksportuj…', 
@@ -38,9 +38,25 @@ PL = {'pick_one': 'Wybierz program, aby zobaczyć szczegóły.', 'g_system': 'Sy
       "size": "Rozmiar", "category": "Kategoria", "rating": "Ocena", "all": "Wszystko", "app": "Aplikacje",
       "driver": "Sterowniki", "codec": "Kodeki", "library": "Biblioteki", "other": "Inne", "system": "Systemowy",
       "unneeded": "Zbędny", "optional": "Opcjonalny", "unrated": "Nieoceniony",
-      "scanning": "Skanowanie: {}", "count": "Widoczne: {} z {}"}
+      "scanning": "Skanowanie: {}", "count": "Widoczne: {} z {}", 'th_graphite': 'Grafit', 'th_graphite_light': 'Grafit jasny', 'th_christmas': 'Święta', 'th_forest': 'Las', 'th_ocean': 'Ocean', 'th_plum': 'Śliwka', 'th_black': 'Czarny', 'th_custom': 'Własny', 'theme': 'Motyw', 'd_theme': 'Gotowy zestaw kolorów albo własny.', 'accent': 'Kolor akcentu', 'd_accent': 'Przyciski, przełączniki i wyróżnienia.', 'bg': 'Tło', 'd_bg': 'Kolor okna. Jasne tło daje jasny motyw.', 'fg': 'Tekst', 'd_fg': 'Kolor liter i ikon.', 'contrast': 'Kontrast', 'd_contrast': 'Jak mocno karty i ramki odcinają się od tła.', 'font': 'Wielkość liter', 'd_font': 'Tekst w całym programie.', 'language': 'Język / Language', 'd_language': 'Działa po ponownym uruchomieniu programu.', 'lang_auto': 'Jak w systemie', 'restart': 'Uruchom ponownie', 's_general': 'Ogólne', 's_update': 'Aktualizacja programu', 'd_jobs': 'Ile pakietów dnf pobiera naraz.', 'd_tray': 'Po zamknięciu zostaje w zasobniku i sprawdza aktualizacje.', 'reset': 'Przywróć wartość domyślną', 'search_box': 'Szukaj', 'd_kde': 'Odczytane z Twojego systemu i zapisywane od razu.', 'd_auto': 'Sam instaluje aktualizacje.', 'ok': 'OK', 'cancel_ask': 'Anuluj', 'p_base': 'Tylko podstawowe', 'p_extra': 'dodatek', 'have': 'zainstalowany', 'install_one': 'Zainstaluj', 'next': 'Dalej', 'back': 'Wstecz', 'finish': 'Zakończ', 'skip': 'Pomiń', 'help': 'Pomoc', 'news': 'Co nowego', 'guide': 'Instrukcja'}
 CATALOGS = {"en": EN, "pl": PL}
-LANG = (os.environ.get("LANG") or locale.getlocale()[0] or "en")[:2]
+LANGUAGE_FILE = os.path.join(os.path.expanduser("~"), ".config", "pkgmaster", "language")
+
+def chosen():
+    """The language picked in the settings ("pl", "en"), or "" to follow the system."""
+    try:
+        with open(LANGUAGE_FILE, encoding="utf-8") as f:
+            value = f.read().strip()
+    except OSError:
+        return ""
+    return value if value in CATALOGS else ""
+
+def choose(value):
+    os.makedirs(os.path.dirname(LANGUAGE_FILE), exist_ok=True)
+    with open(LANGUAGE_FILE, "w", encoding="utf-8") as f:
+        f.write(value)
+
+LANG = chosen() or (os.environ.get("LANG") or locale.getlocale()[0] or "en")[:2]
 
 def tr(key, *args):
     return CATALOGS.get(LANG, EN).get(key, EN[key]).format(*args)

@@ -88,7 +88,84 @@ timeshift|Timeshift|System snapshots|Migawki systemu
 kde-partitionmanager|KDE Partition Manager|Disk partitions|Partycje dysków
 com.github.tchx84.Flatseal|Flatseal|Flatpak permissions|Uprawnienia Flatpak
 it.mijorus.gearlever|Gear Lever|AppImage manager|Menedżer AppImage
-io.github.flattool.Warehouse|Warehouse|Flatpak manager|Menedżer Flatpak"""
+io.github.flattool.Warehouse|Warehouse|Flatpak manager|Menedżer Flatpak
+retroarch|RetroArch|Console emulators|Emulatory konsol
+dosbox-staging|DOSBox Staging|Old DOS games|Stare gry z DOS
+scummvm|ScummVM|Classic adventure games|Klasyczne gry przygodowe
+supertuxkart|SuperTuxKart|Kart racing game|Wyścigi gokartów
+com.vysp3r.ProtonPlus|ProtonPlus|Manages Proton and Wine builds|Zarządza wersjami Proton i Wine
+com.moonlight_stream.Moonlight|Moonlight|Game streaming from another PC|Granie przez sieć z innego PC
+org.DolphinEmu.dolphin-emu|Dolphin Emulator|GameCube and Wii|GameCube i Wii
+net.pcsx2.PCSX2|PCSX2|PlayStation 2|PlayStation 2
+keepassxc|KeePassXC|Password manager|Menedżer haseł
+pdfarranger|PDF Arranger|Join and split PDF pages|Łączenie i dzielenie PDF
+xournalpp|Xournal++|Notes and signing PDF|Notatki i podpisywanie PDF
+calibre|Calibre|E-book library|Biblioteka e-booków
+simple-scan|Document Scanner|Simple scanning|Proste skanowanie
+kmail|KMail|E-mail for KDE|Poczta dla KDE
+com.jgraph.drawio.desktop|draw.io|Diagrams|Diagramy i schematy blokowe
+org.zotero.Zotero|Zotero|Sources and bibliography|Źródła i bibliografia
+net.cozic.joplin_desktop|Joplin|Notes with sync|Notatki z synchronizacją
+yt-dlp|yt-dlp|Downloads videos|Pobiera filmy z sieci
+easytag|EasyTAG|Music tags|Tagi plików muzycznych
+soundconverter|SoundConverter|Audio converter|Konwerter dźwięku
+lmms|LMMS|Music production|Tworzenie muzyki
+kamoso|Kamoso|Webcam photos|Zdjęcia z kamerki
+tv.kodi.Kodi|Kodi|Home media centre|Domowe centrum multimediów
+org.shotcut.Shotcut|Shotcut|Simple video editor|Prosty montaż wideo
+gwenview|Gwenview|Image viewer|Przeglądarka zdjęć
+kcolorchooser|KColorChooser|Colour picker|Pobieranie kolorów z ekranu
+pencil2d|Pencil2D|2D animation|Animacja 2D
+synfigstudio|Synfig Studio|Vector animation|Animacja wektorowa
+fontforge|FontForge|Font editor|Edytor czcionek
+hugin|Hugin|Panoramas|Sklejanie panoram
+org.upscayl.Upscayl|Upscayl|AI image upscaling|Powiększanie zdjęć z AI
+com.boxy_svg.BoxySVG|Boxy SVG|SVG editor|Edytor SVG
+clang|Clang|C and C++ compiler|Kompilator C i C++
+gdb|GDB|Debugger|Debugger
+meson|Meson|Build system|System budowania
+ninja-build|Ninja|Fast builds|Szybkie budowanie
+golang|Go|Go language|Język Go
+rust|Rust|Rust language|Język Rust
+cargo|Cargo|Rust packages|Pakiety Rusta
+distrobox|Distrobox|Other distributions in containers|Inne dystrybucje w kontenerach
+neovim|Neovim|Terminal editor|Edytor w terminalu
+com.vscodium.codium|VSCodium|VS Code without telemetry|VS Code bez telemetrii
+io.dbeaver.DBeaverCommunity|DBeaver|Database client|Klient baz danych
+com.usebruno.Bruno|Bruno|API testing|Testowanie API
+io.podman_desktop.PodmanDesktop|Podman Desktop|Containers in a window|Kontenery w okienku
+qelectrotech|QElectroTech|Electrical diagrams|Schematy elektryczne
+librecad|LibreCAD|2D technical drawings|Rysunek techniczny 2D
+fritzing|Fritzing|Breadboard and prototypes|Płytki stykowe i prototypy
+pulseview|PulseView|Logic analyser|Analizator stanów logicznych
+ngspice|ngspice|Circuit simulation|Symulacja układów
+avrdude|AVRDUDE|Programs AVR chips|Programowanie układów AVR
+avr-gcc|AVR GCC|Compiler for AVR|Kompilator dla AVR
+picocom|picocom|Small serial terminal|Mały terminal szeregowy
+com.bambulab.BambuStudio|Bambu Studio|3D printing slicer|Slicer do druku 3D
+com.orcaslicer.OrcaSlicer|OrcaSlicer|3D printing slicer|Slicer do druku 3D
+ktorrent|KTorrent|Torrents for KDE|Torrenty dla KDE
+nextcloud-client|Nextcloud|File sync|Synchronizacja plików
+syncthing|Syncthing|Sync between own devices|Synchronizacja między urządzeniami
+wireshark|Wireshark|Network analyser|Analiza sieci
+nmap|Nmap|Network scanner|Skaner sieci
+tigervnc|TigerVNC|VNC remote screen|Zdalny ekran VNC
+com.brave.Browser|Brave|Browser that blocks ads|Przeglądarka blokująca reklamy
+com.vivaldi.Vivaldi|Vivaldi|Configurable browser|Konfigurowalna przeglądarka
+org.signal.Signal|Signal|Private messenger|Prywatny komunikator
+com.rustdesk.RustDesk|RustDesk|Remote help|Zdalna pomoc
+mc|Midnight Commander|File manager in terminal|Menedżer plików w terminalu
+tmux|tmux|Terminal sessions|Sesje terminala
+inxi|inxi|Hardware information|Informacje o sprzęcie
+smartmontools|smartmontools|Disk health|Stan dysków
+lm_sensors|lm_sensors|Temperatures|Temperatury
+testdisk|TestDisk|Recovers partitions and files|Odzyskiwanie partycji i plików
+bleachbit|BleachBit|Cleans the system|Czyszczenie systemu
+kdiskmark|KDiskMark|Disk speed test|Test szybkości dysku
+yakuake|Yakuake|Drop-down terminal|Wysuwany terminal
+krusader|Krusader|Two-panel file manager|Dwupanelowy menedżer plików
+org.localsend.localsend_app|LocalSend|Send files over Wi-Fi|Wysyłanie plików przez Wi-Fi
+io.missioncenter.MissionCenter|Mission Center|Resource monitor|Monitor zasobów"""
 PROGRAMS = {r[0]: (r[1], (r[2], r[3])) for r in (l.split("|") for l in _PROGRAMS.splitlines())}
 
 def program(name):

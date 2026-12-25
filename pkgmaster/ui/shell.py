@@ -66,6 +66,21 @@ class Shell(QWidget):
                 extra.setVisible(number == index)
         self.currentChanged.emit(index)
 
+    def add_overlay(self, page):
+        """A page without its own button (the first start)."""
+        self.pages.addWidget(page)
+
+    def show_overlay(self, page, title):
+        self.pages.setCurrentWidget(page)
+        self.group.setExclusive(False)
+        for button in self.buttons:
+            button.setChecked(False)
+        self.group.setExclusive(True)
+        for extra in self.extras:
+            if extra:
+                extra.setVisible(False)
+        self.heading.setText(title)
+
     def setCurrentWidget(self, page):
         self.setCurrentIndex(self.pages.indexOf(page))
 

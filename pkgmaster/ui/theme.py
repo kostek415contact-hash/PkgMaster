@@ -1,9 +1,106 @@
-"""Graphite look of the Grafit family: dark, calm, rounded, muted blue."""
+"""Look of the Grafit family. The style is written in the graphite theme; every other theme is derived
+from it, from three colours (background, text, accent) and a contrast value (as in Grafit)."""
 import re
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QPainter
 from PyQt6.QtWidgets import QApplication, QStyle, QStyledItemDelegate, QStyleOptionViewItem
 from .store import settings
+
+BASE = {"bg": "#1a1a1a", "fg": "#e4e4e4", "accent": "#6f8fb0"}
+PRESETS = {
+    "graphite": BASE,
+    "graphite_light": {"bg": "#f7f7f5", "fg": "#1e2022", "accent": "#3f6690"},
+    "christmas": {"bg": "#0c1a12", "fg": "#f5efe2", "accent": "#e0313f"},
+    "forest": {"bg": "#111610", "fg": "#e2e8de", "accent": "#7fa86b"},
+    "ocean": {"bg": "#0e141d", "fg": "#e1e8f0", "accent": "#4f97d8"},
+    "plum": {"bg": "#18121d", "fg": "#ede7f1", "accent": "#a583c6"},
+    "black": {"bg": "#000000", "fg": "#dedede", "accent": "#8f9bab"},
+}
+CUSTOM = "custom"
+DEFAULTS = {"name": "graphite", "contrast": 50, "font": 14}
+SEMANTIC = ("#8fb89a", "#e3c58a", "#d4a5a5")
+TINTS = {"#2f3a46": (None, .25), "#3a4654": (None, .35), "#3d5873": (None, .55)}
+ACCENT_TEXT = ("#9db6d0",)
+_current = dict(BASE, **DEFAULTS)
+
+def stored():
+    """The theme saved in the settings."""
+    store = settings()
+    old = "graphite_light" if store.value("mode", "dark") == "light" else "graphite"     # before 0.19
+    name = store.value("theme/name", old)
+    name = name if name in PRESETS or name == CUSTOM else "graphite"
+    result = {"name": name, "contrast": store.value("theme/contrast", 50, type=int),
+              "font": store.value("theme/font", 14, type=int)}
+    colors = PRESETS.get(name)
+    if colors is None:
+        colors = {}
+        for key, default in BASE.items():
+            value = str(store.value("theme/" + key, default))
+            colors[key] = value if re.fullmatch(r"#[0-9a-fA-F]{6}", value) else default
+    return {**result, **colors}
+
+def save(**values):
+    store = settings()
+    for key, value in values.items():
+        store.setValue("theme/" + key, value)
+
+def use():
+    _current.clear()
+    _current.update(stored())
+
+def apply():
+    """Show the saved theme at once."""
+    QApplication.instance().setStyleSheet(style())
+    for widget in QApplication.instance().allWidgets():
+        widget.update()
+
+def _rgb(color):
+    return tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
+
+def mix(a, b, t):
+    t = min(1.0, max(0.0, t))
+    return "#%02x%02x%02x" % tuple(round(x + (y - x) * t) for x, y in zip(_rgb(a), _rgb(b)))
+
+def _lum(color):
+    r, g, b = _rgb(color)
+    return .299 * r + .587 * g + .114 * b
+
+def light():
+    return _lum(_current["bg"]) >= 128
+
+def accent():
+    return _current["accent"]
+
+def c(color):
+    """A colour of the graphite design as it looks in the current theme."""
+    color = color.lower()
+    bg, fg, accent = _current["bg"], _current["fg"], _current["accent"]
+    contrast = _current["contrast"]
+    if (bg, fg, accent, contrast) == (BASE["bg"], BASE["fg"], BASE["accent"], 50) or color == "#ffffff":
+        return color
+    dark = _lum(bg) < 128
+    if color == BASE["accent"]:
+        return accent
+    if color == "#111418":                                  # text on the accent colour
+        return "#111418" if _lum(accent) > 110 else "#ffffff"
+    if color in ACCENT_TEXT:
+        return mix(accent, fg, .4)
+    if color in SEMANTIC:
+        return color if dark else mix(color, "#000000", .45)
+    if color in TINTS:
+        source, amount = TINTS[color]
+        return mix(bg, source or accent, amount * (.5 + contrast / 100))
+    r, g, b = _rgb(color)
+    if max(r, g, b) - min(r, g, b) > 30:
+        return color
+    t = (_lum(color) - 26) / 202                            # 0 = background, 1 = text
+    if t < 0:
+        return mix(bg, "#000000", -t * 3) if dark else mix(bg, fg, -t * .6)
+    if t < .35:                                             # surfaces and borders follow the contrast
+        t *= .4 + contrast * .012
+    elif t < .9:
+        t += (contrast - 50) / 250
+    return mix(bg, fg, t)
 
 # Graphite colours shared with the Grafit application
 STYLE = """
@@ -30,7 +127,7 @@ QListWidget{background:#1a1a1a;border:0;outline:0}
 QListWidget::item{padding:8px;border-radius:9px}
 QListWidget::item:selected{background:#2f2f2f;color:#e4e4e4}
 QFrame#side QListWidget{background:#212121}
-QTableView{border:0;background:#1a1a1a;outline:0;selection-background-color:#2f3a46;selection-color:#ffffff}
+QTableView{border:0;background:#1a1a1a;outline:0;selection-background-color:#2f3a46;selection-color:#e4e4e4}
 QTableView::item{border-bottom:1px solid #2b2b2b;padding:4px}
 QHeaderView::section{background:#1a1a1a;border:0;border-bottom:1px solid #353535;padding:8px;color:#8f8f8f}
 QTabWidget::pane{border:0}
@@ -62,6 +159,22 @@ QScrollBar::add-page,QScrollBar::sub-page{background:transparent}
 QMenu{background:#262626;border:1px solid #353535;border-radius:10px;padding:4px}
 QMenu::item{padding:6px 18px 6px 24px;border-radius:7px}
 QMenu::item:selected{background:#333333}
+QFrame#ask,QFrame#ask QWidget{background:#232323}
+QFrame#ask{border:1px solid #6f8fb0;border-radius:14px}
+QFrame#ask QPushButton#primary{background:#6f8fb0}
+QFrame#setnav,QFrame#setnav QWidget{background:#212121}
+QFrame#setnav{border-radius:16px}
+QListWidget#setlist::item{padding:6px 8px}
+QListWidget#setlist::item:selected{background:#2f3a46}
+QListWidget#setlist::item:disabled{color:#8a8a8a}
+QWidget#setrow{border-bottom:1px solid #2b2b2b}
+QLabel#rowtitle{font-weight:600}
+QPushButton#info{border:0;background:transparent;color:#8a8a8a;padding:0 4px;border-radius:9px}
+QPushButton#info:hover{color:#9db6d0;background:#2d2d2d}
+QSlider::groove:horizontal{height:3px;background:#333333;border-radius:1px}
+QSlider::sub-page:horizontal{background:#6f8fb0;border-radius:1px}
+QSlider::handle:horizontal{width:14px;height:14px;margin:-6px 0;border-radius:7px;background:#e4e4e4}
+QListView#cards{border:0;background:#1a1a1a;outline:0}
 QToolTip{background:#0e0e0e;color:#eeeeee;border:1px solid #454545;padding:8px 10px}
 QLabel#title{font-size:16px;font-weight:600}
 QLabel#heading{font-size:22px;font-weight:600}
@@ -70,34 +183,10 @@ QLabel#group{color:#8a8a8a;font-size:11px;padding:14px 8px 4px 8px}
 QLabel#details{background:#232323;border:1px solid #2b2b2b;border-radius:16px;padding:18px}
 """
 
-LIGHT = {"#1a1a1a": "#f7f7f5", "#212121": "#ededea", "#222222": "#ffffff", "#232323": "#ffffff",
-         "#242424": "#ffffff", "#262626": "#ffffff", "#2a2a2a": "#ffffff", "#2b2b2b": "#e3e3df",
-         "#2c2c2c": "#e3e3df", "#2d2d2d": "#e4e6e6", "#2f2f2f": "#e0e2e3", "#2f3a46": "#d3dfec",
-         "#333333": "#dcdfe0", "#353535": "#d2d4d2", "#3a3a3a": "#c4c7c6", "#3a4654": "#c5d0dc",
-         "#3d5873": "#b8cde4", "#141414": "#efefec", "#e4e4e4": "#1e2022", "#ffffff": "#111111",
-         "#8f8f8f": "#5f6468", "#8a8a8a": "#5f6468", "#666666": "#a0a4a6", "#8b95a1": "#5b6670"}
-
-ACCENTS = ("#6f8fb0", "#a583c6", "#7fa86b", "#d9822b")     # the first one is Grafit's blue
-
-def setting(key, default):
-    return settings().value(key, default)
-
-def light():
-    return setting("mode", "dark") == "light"
-
-def accent():
-    value = setting("accent", ACCENTS[0])
-    return value if value in ACCENTS else ACCENTS[0]
-
-def shade(color):
-    """A status colour, darkened on the light theme so it stays readable."""
-    return QColor(color).darker(175).name() if light() else color
-
 def style():
-    css = STYLE
-    if light():
-        css = re.sub("|".join(k + r"\b" for k in LIGHT), lambda m: LIGHT[m[0]], css)
-    return css.replace("#6f8fb0", accent())
+    use()
+    css = STYLE.replace("font-size:14px}", "font-size:%dpx}" % max(12, min(19, _current["font"])), 1)
+    return re.sub(r"#[0-9a-fA-F]{6}\b", lambda m: c(m.group(0)), css)
 
 class Pill(QStyledItemDelegate):
     def paint(self, painter, option, index):
@@ -109,9 +198,7 @@ class Pill(QStyledItemDelegate):
         if not text:
             return
         brush = index.data(Qt.ItemDataRole.ForegroundRole)
-        color = QColor(brush) if brush is not None else QColor("#b4b4b4")
-        if light():
-            color = color.darker(175)
+        color = QColor(c(QColor(brush).name() if brush is not None else "#b4b4b4"))
         back = QColor(color)
         back.setAlpha(45)
         width = min(opt.fontMetrics.horizontalAdvance(text) + 20, option.rect.width() - 6)

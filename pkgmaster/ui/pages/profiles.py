@@ -1,12 +1,12 @@
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QIcon
-from PyQt6.QtWidgets import (QFileDialog, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QListWidget,
-    QListWidgetItem, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
+    QVBoxLayout, QWidget)
 from ...core import about, profiles
 from ...core.commands import FLATHUB, HELPER
 from ...i18n import tr
-from .. import theme
-from ..icons import icon, index
+from ..cards import Card, CardList
+from ..icons import icon
+from ..inline import InlineBar
 
 ICONS = {"p_games": "applications-games", "p_office": "applications-office", "p_media": "applications-multimedia",
          "p_graphics": "applications-graphics", "p_dev": "applications-development",
@@ -24,7 +24,7 @@ class ProfilesPage(QWidget):
         outer.addLayout(left)
         outer.addLayout(right, 1)
         self.list = QListWidget()
-        self.list.setFixedWidth(260)
+        self.list.setFixedWidth(200)
         left.addWidget(self.list, 1)
         self.button(left, "p_new", "list-add", self.new)
         self.button(left, "p_save", "document-save", self.snapshot)
@@ -36,18 +36,14 @@ class ProfilesPage(QWidget):
         for key, command in (("rpmfusion", [*HELPER, "run", "rpmfusion"]), ("flathub", FLATHUB)):
             self.button(sources, key, "list-add", lambda k=key, c=command: self.task.emit(k, None, [list(c)]))
         sources.addStretch()
+        self.button(sources, "p_base", "edit-undo", self.base)
         self.button(sources, "p_all", "edit-select-all", lambda: self.mark(True))
         self.button(sources, "p_none", "edit-select-none", lambda: self.mark(False))
         right.addLayout(sources)
-        self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels([tr(k) for k in ("name", "description", "source", "p_status")])
-        head = self.table.horizontalHeader()
-        head.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        head.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        head.setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)
-        self.table.setColumnWidth(0, 250)
-        theme.setup_table(self.table)
-        right.addWidget(self.table, 1)
+        self.ask = InlineBar()
+        right.addWidget(self.ask)
+        self.cards = CardList()
+        right.addWidget(self.cards, 1)
         foot = QHBoxLayout()
         self.button(foot, "p_add", "list-add", self.add)
         self.button(foot, "p_remove", "list-remove", self.remove)
@@ -58,7 +54,7 @@ class ProfilesPage(QWidget):
         self.go.setObjectName("primary")
         right.addLayout(foot)
         self.list.currentRowChanged.connect(self.show_profile)
-        self.table.itemChanged.connect(self.count)
+        self.cards.ticked.connect(self.count)
         self.reload()
 
     def button(self, layout, key, theme_icon, action):
@@ -85,43 +81,52 @@ class ProfilesPage(QWidget):
         return self.entries[row] if 0 <= row < len(self.entries) else None
 
     def show_profile(self, *_):
+        self.ask.hide()
+        self.fill()
+
+    def fill(self, ticks={}):
         entry = self.current()
         if not entry:
             return
         name, profile, picture, mine = entry
-        self.title.setText(f"{name} · {len(profile['rpms']) + len(profile['flatpaks'])}")
+        self.title.setText(f"{name} · {sum(len(profile[k]) for k in profiles.KINDS)}")
         self.drop.setEnabled(mine)
         have = {(p.source, p.name) for p in self.packages()}
-        rows = [(n, "rpm") for n in profile["rpms"]] + [(n, "flatpak") for n in profile["flatpaks"]]
-        self.table.blockSignals(True)
-        self.table.setRowCount(len(rows))
-        for r, (program, source) in enumerate(rows):
-            there = (source, program) in have
-            title, text = about.program(program)
-            first = QTableWidgetItem(QIcon.fromTheme(index().get(program.lower(), program), icon(picture)), title)
-            first.setData(Qt.ItemDataRole.UserRole, (program, source, there))
-            first.setCheckState(Qt.CheckState.Unchecked if there else Qt.CheckState.Checked)
-            self.table.setItem(r, 0, first)
-            first.setToolTip(program)
-            state = QTableWidgetItem(tr("p_have" if there else "p_lack"))
-            state.setForeground(QColor(theme.shade("#8fb89a" if there else "#e3c58a")))
-            for column, item in ((1, QTableWidgetItem(text)), (2, QTableWidgetItem(source)), (3, state)):
-                self.table.setItem(r, column, item)
-        self.table.blockSignals(False)
+        cards = []
+        for kind in profiles.KINDS:
+            source, extra = "flatpak" if kind.endswith("flatpaks") else "rpm", kind.startswith("extra_")
+            for program in profile[kind]:
+                there = (source, program) in have
+                title, text = about.program(program)
+                chips = [(source, "#9db6d0")]
+                if extra:
+                    chips.append((tr("p_extra"), "#e3c58a"))
+                if there:
+                    chips.append((tr("have"), "#8fb89a"))
+                cards.append(Card(program, title, text, chips, checked=None if there else ticks.get((source, program), not extra),
+                                  data=(source, kind)))
+        self.cards.show_cards(cards)
         self.count()
 
-    refresh = show_profile
+    def refresh(self):
+        """A new scan: the user's ticks and an open question stay."""
+        self.fill({(card.data[0], card.name): card.checked for card in self.cards.all() if card.checked is not None})
+
+    def set_ticks(self, value):
+        """value(card) for every program that is not installed yet."""
+        for card in self.cards.all():
+            if card.checked is not None:
+                card.checked = value(card)
+        self.cards.repaint_cards()
 
     def mark(self, on):
-        for r in range(self.table.rowCount()):
-            cell = self.table.item(r, 0)
-            if not cell.data(Qt.ItemDataRole.UserRole)[2]:      # installed ones stay unticked
-                cell.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
+        self.set_ticks(lambda card: on)
+
+    def base(self):
+        self.set_ticks(lambda card: not card.data[1].startswith("extra_"))
 
     def wanted(self):
-        cells = (self.table.item(r, 0) for r in range(self.table.rowCount()))
-        picked = [c.data(Qt.ItemDataRole.UserRole) for c in cells if c.checkState() == Qt.CheckState.Checked]
-        return [(n, s) for n, s, there in picked if not there]
+        return [(card.name, card.data[0]) for card in self.cards.all() if card.checked]
 
     def count(self, *_):
         number = len(self.wanted())
@@ -132,49 +137,55 @@ class ProfilesPage(QWidget):
         try:
             profiles.store(name, profile)
         except OSError as error:
-            QMessageBox.warning(self, tr("profiles"), str(error))
+            self.ask.message(str(error))
+            return
         self.reload(profiles.safe_name(name))
 
-    def ask_name(self, default=""):
-        name, ok = QInputDialog.getText(self, tr("p_new"), tr("p_name"), text=default)
-        return profiles.safe_name(name) if ok else ""
+    def ask_name(self, default, then):
+        def named(text):
+            name = profiles.safe_name(text)
+            if name:
+                then(name)
+        self.ask.ask_text(tr("p_name"), default, named)
 
     def new(self):
-        name = self.ask_name()
-        if name:
-            self.keep(name, {})
+        self.ask_name("", lambda name: self.keep(name, {}))
 
     def snapshot(self):
-        name = self.ask_name()
-        if name and self.packages():
-            self.keep(name, profiles.current(self.packages()))
+        if self.packages():
+            self.ask_name("", lambda name: self.keep(name, profiles.current(self.packages())))
 
     def change(self, edit):
         """Edit the current profile; a built-in one is first copied to the user's own."""
         name, profile, _, mine = self.current()
-        name = name if mine else self.ask_name(name)
-        if name:
+        def save(target):
             edit(profile)
-            self.keep(name, profile)
+            self.keep(target, profile)
+        if mine:
+            save(name)
+        else:
+            self.ask_name(name, save)
 
     def add(self):
-        program, ok = QInputDialog.getText(self, tr("p_add"), tr("find"))
-        program = program.strip()
-        if ok and profiles.NAME.fullmatch(program):
-            kind = "flatpaks" if program.count(".") >= 2 else "rpms"
-            self.change(lambda p: p[kind].append(program) if program not in p[kind] else None)
+        def added(text):
+            program = text.strip()
+            if profiles.NAME.fullmatch(program):
+                kind = "flatpaks" if program.count(".") >= 2 else "rpms"
+                self.change(lambda p: p[kind].append(program) if program not in p[kind] else None)
+        self.ask.ask_text(tr("find"), "", added)
 
     def remove(self):
-        cell = self.table.item(self.table.currentRow(), 0)
-        if cell:
-            program, source, _ = cell.data(Qt.ItemDataRole.UserRole)
-            self.change(lambda p: p[source + "s"].remove(program))
+        card = self.cards.current()
+        if card:
+            self.change(lambda p: p[card.data[1]].remove(card.name))
 
     def delete(self):
         name, _, _, mine = self.current()
-        if mine and QMessageBox.question(self, tr("p_delete"), name) == QMessageBox.StandardButton.Yes:
+        def gone():
             (profiles.FOLDER / f"{name}.json").unlink(missing_ok=True)
             self.reload()
+        if mine:
+            self.ask.confirm(f"{tr('p_delete')}: {name}?", gone)
 
     def export(self):
         path, _ = QFileDialog.getSaveFileName(self, tr("p_export"), "profile.json", "*.json")
@@ -182,7 +193,7 @@ class ProfilesPage(QWidget):
             try:
                 profiles.save(path, self.current()[1])
             except OSError as error:
-                QMessageBox.warning(self, tr("profiles"), str(error))
+                self.ask.message(str(error))
 
     def load(self):
         path, _ = QFileDialog.getOpenFileName(self, tr("p_load"), "", "*.json")
@@ -191,11 +202,9 @@ class ProfilesPage(QWidget):
         try:
             data = profiles.load(path)
         except (OSError, ValueError) as error:
-            QMessageBox.warning(self, tr("profiles"), str(error))
+            self.ask.message(str(error))
             return
-        name = self.ask_name(path.rsplit("/", 1)[-1][:-5])
-        if name:
-            self.keep(name, data)
+        self.ask_name(path.rsplit("/", 1)[-1][:-5], lambda name: self.keep(name, data))
 
     def apply(self):
         profile = self.current()[1]

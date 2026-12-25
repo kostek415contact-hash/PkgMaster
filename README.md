@@ -16,7 +16,8 @@ Start **PkgMaster** from the application menu, or run `pkgmaster` (`--list`, `--
 | Download | Search dnf and Flatpak, install |
 | Operations | Preview, progress, speed chart, retry, preview-only mode, snapper snapshot |
 | Maintenance | Updates, cleanup, repositories, autostart, services, disk usage |
-| Settings | Parallel downloads, appearance, KDE themes and backup, automatic updates, self-update |
+| Settings | Program: parallel downloads, themes and own colours, language, self-update. System: KDE settings, themes and backup, automatic updates |
+| Help (F1) | Guide and list of changes |
 | Profiles | Built-in and own sets of programs and settings |
 | External | GitHub install scripts (shown before running) and AppImages |
 | History | Past operations with undo |

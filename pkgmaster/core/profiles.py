@@ -14,6 +14,20 @@ BUILTIN = {
     "p_net": {"rpms": 'firefox chromium qbittorrent filezilla remmina krdc kdeconnectd'.split(), "flatpaks": 'com.google.Chrome org.telegram.desktop com.slack.Slack us.zoom.Zoom'.split()},
     "p_tools": {"rpms": 'htop btop fastfetch gparted filelight ark p7zip timeshift kde-partitionmanager'.split(), "flatpaks": 'com.github.tchx84.Flatseal it.mijorus.gearlever io.github.flattool.Warehouse'.split()},
 }
+# ticked by default: the profile above; offered but not ticked: these add-ons
+EXTRAS = {
+    "p_games": ('retroarch dosbox-staging scummvm supertuxkart'.split(), 'com.vysp3r.ProtonPlus com.moonlight_stream.Moonlight org.DolphinEmu.dolphin-emu net.pcsx2.PCSX2'.split()),
+    "p_office": ('keepassxc pdfarranger xournalpp calibre simple-scan kmail'.split(), 'com.jgraph.drawio.desktop org.zotero.Zotero net.cozic.joplin_desktop'.split()),
+    "p_media": ('yt-dlp easytag soundconverter lmms kamoso'.split(), 'tv.kodi.Kodi org.shotcut.Shotcut'.split()),
+    "p_graphics": ('gwenview kcolorchooser pencil2d synfigstudio fontforge hugin'.split(), 'org.upscayl.Upscayl com.boxy_svg.BoxySVG'.split()),
+    "p_dev": ('clang gdb meson ninja-build golang rust cargo distrobox neovim'.split(), 'com.vscodium.codium io.dbeaver.DBeaverCommunity com.usebruno.Bruno io.podman_desktop.PodmanDesktop'.split()),
+    "p_cad": ('qelectrotech librecad fritzing pulseview ngspice avrdude avr-gcc picocom'.split(), 'com.bambulab.BambuStudio com.orcaslicer.OrcaSlicer'.split()),
+    "p_net": ('ktorrent nextcloud-client syncthing wireshark nmap tigervnc'.split(), 'com.brave.Browser com.vivaldi.Vivaldi org.signal.Signal com.rustdesk.RustDesk'.split()),
+    "p_tools": ('mc tmux inxi smartmontools lm_sensors testdisk bleachbit kdiskmark yakuake krusader'.split(), 'org.localsend.localsend_app io.missioncenter.MissionCenter'.split()),
+}
+for _key, (_rpms, _flatpaks) in EXTRAS.items():
+    BUILTIN[_key].update(extra_rpms=_rpms, extra_flatpaks=_flatpaks)
+KINDS = ("rpms", "flatpaks", "extra_rpms", "extra_flatpaks")
 FOLDER = Path.home() / ".config/pkgmaster/profiles"
 
 def own(folder=FOLDER):
@@ -39,8 +53,10 @@ def clean(data):
     keys = {s[0] for s in kde.SETTINGS}
     pick = lambda k: [n for n in data.get(k) or [] if isinstance(n, str) and NAME.fullmatch(n) and not n.endswith(".rpm")]
     settings = data.get("settings") if isinstance(data.get("settings"), dict) else {}
-    return {"rpms": pick("rpms"), "flatpaks": pick("flatpaks"),
-            "settings": {k: bool(v) for k, v in settings.items() if k in keys}}
+    result = {kind: pick(kind) for kind in KINDS}
+    for kind in ("rpms", "flatpaks"):
+        result["extra_" + kind] = [n for n in result["extra_" + kind] if n not in result[kind]]
+    return {**result, "settings": {k: bool(v) for k, v in settings.items() if k in keys}}
 
 def current(packages):
     mine = [p for p in packages if p.mine and p.category == "app"]

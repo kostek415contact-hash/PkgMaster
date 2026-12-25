@@ -1,4 +1,13 @@
 # Changelog
+## 0.19.0
+
+- Grafit's themes, own colours, contrast and text size.
+- Settings with grouped sections, search, help marks and restore-default buttons.
+- Inline questions and a first-start page instead of popup windows (file pickers stay).
+- Cards on Download and Profiles.
+- Add-ons (not ticked by default) in every built-in profile.
+- Language choice, built-in guide and list of changes (F1).
+
 ## 0.18.0
 
 - Code split into `core` (logic, no Qt), `ui` and `ui/pages`.

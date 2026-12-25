@@ -1,0 +1,31 @@
+"""Guide and list of changes shown inside the program: (English, Polish) pairs."""
+
+GUIDE = (
+    (("First steps", "Pierwsze kroki"), (
+        ("On a fresh system open <b>Profiles</b>, add RPM Fusion and Flathub, then pick a set.",
+         "Na świeżym systemie otwórz <b>Profile</b>, dodaj RPM Fusion i Flathub, potem wybierz zestaw."),
+        ("<b>Add-ons</b> in a profile are not ticked. Tick the ones you want.",
+         "<b>Dodatki</b> w profilu nie są zaznaczone. Zaznacz te, które chcesz."))),
+    (("Removing", "Usuwanie"), (
+        ("Tick programs on <b>Installed</b> and press <b>Remove</b>. Nothing happens before you confirm on <b>Operations</b>.",
+         "Zaznacz programy w <b>Zainstalowanych</b> i kliknij <b>Usuń</b>. Nic się nie dzieje, dopóki nie potwierdzisz w <b>Operacjach</b>."),
+        ("System packages cannot be ticked, and a removal that would take them along is blocked.",
+         "Pakietów systemowych nie da się zaznaczyć, a usuwanie, które pociągnęłoby je za sobą, jest blokowane."))),
+    (("Installing", "Instalowanie"), (
+        ("<b>Download</b> searches dnf and Flatpak. <b>External</b> takes a GitHub address or an AppImage file.",
+         "<b>Do pobrania</b> przeszukuje dnf i Flatpak. <b>Zewnętrzne</b> przyjmuje adres z GitHuba lub plik AppImage."),)),
+    (("Keyboard", "Klawiatura"), (
+        ("Ctrl+F search · F5 rescan · Delete remove ticked · Ctrl+Enter confirm · Ctrl+1…9 pages · F1 help",
+         "Ctrl+F szukaj · F5 skanuj ponownie · Delete usuń zaznaczone · Ctrl+Enter potwierdź · Ctrl+1…9 zakładki · F1 pomoc"),)),
+)
+
+NEWS = (
+    ("0.19.0", (("Themes, own colours, contrast and text size", "Motywy, własne kolory, kontrast i wielkość liter"),
+                ("Settings with a section list and search", "Ustawienia z listą sekcji i wyszukiwarką"),
+                ("No more popup windows", "Koniec z wyskakującymi okienkami"),
+                ("Cards in Download and Profiles", "Karty w „Do pobrania” i Profilach"),
+                ("Many add-ons in every profile", "Dużo dodatków w każdym profilu"),
+                ("Language choice, guide and this list", "Wybór języka, instrukcja i ta lista"))),
+    ("0.18.0", (("Code reorganised, fewer pauses", "Uporządkowany kod, mniej przycięć"),)),
+    ("0.17.0", (("Look of Grafit and a much faster package list", "Wygląd Grafita i dużo szybsza lista pakietów"),)),
+)

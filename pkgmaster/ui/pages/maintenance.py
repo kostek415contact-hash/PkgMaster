@@ -1,13 +1,15 @@
 from pathlib import Path
 from PyQt6.QtCore import Qt, QProcess, pyqtSignal
-from PyQt6.QtWidgets import (QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem,
+from PyQt6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
     QProgressBar, QPushButton, QTabWidget, QVBoxLayout, QWidget)
 from ...core import about, maintenance as m, services as s
 from ...core.commands import FLATPAK_UNUSED, FLATPAK_UPDATE, HELPER
 from ...i18n import tr
 from .. import tasks
 from ..icons import icon
-from ..widgets import Switch, card
+from ..inline import InlineBar
+from ..rows import Switch
+from ..widgets import card
 
 DISK = 3        # index of the disk usage tab
 
@@ -46,6 +48,8 @@ class MaintenancePage(QTabWidget):
         self.addTab(repo_page, tr("m_repos"))
         auto_page = QWidget()
         auto_box, buttons = QVBoxLayout(auto_page), QHBoxLayout()
+        self.ask = InlineBar()
+        auto_box.addWidget(self.ask)
         auto_box.addWidget(self.auto)
         for key, action in (("auto_add", self.add_auto), ("auto_remove", self.remove_auto)):
             button = QPushButton(tr(key))
@@ -135,13 +139,14 @@ class MaintenancePage(QTabWidget):
 
     def add_auto(self):
         apps = m.applications()
-        name, ok = QInputDialog.getItem(self, tr("auto_add"), tr("name"), sorted(apps, key=str.lower), 0, False)
-        if ok and name in apps:
-            try:
-                m.add_autostart(apps[name])
-            except (OSError, ValueError) as error:
-                self.auto.setToolTip(str(error))
-            self.refresh()
+        def add(name):
+            if name in apps:
+                try:
+                    m.add_autostart(apps[name])
+                except (OSError, ValueError) as error:
+                    self.ask.message(str(error))
+                self.refresh()
+        self.ask.ask_choice(tr("auto_add"), sorted(apps, key=str.lower), add)
 
     def remove_auto(self):
         item = self.auto.currentItem()

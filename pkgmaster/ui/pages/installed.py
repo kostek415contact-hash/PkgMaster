@@ -3,7 +3,7 @@ from html import escape
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-    QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QTableView, QVBoxLayout, QWidget)
+    QListWidget, QListWidgetItem, QMenu, QPushButton, QTableView, QVBoxLayout, QWidget)
 from ...core import cache, scanner
 from ...core.catalog import export_script
 from ...core.history import duplicates
@@ -194,6 +194,6 @@ class InstalledPage(QWidget):
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(export_script(self.packages))
             except OSError as error:
-                QMessageBox.warning(self, tr("export"), str(error))
+                self.status.setText(str(error))
             else:
                 self.status.setText(tr("saved", path))
