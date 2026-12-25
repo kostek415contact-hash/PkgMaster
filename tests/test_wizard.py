@@ -12,4 +12,4 @@ class WizardTest(unittest.TestCase):
     def test_queue_skips_installed(self):
         queue = commands.wizard_queue(False, False, ["p_cad"], [P("kicad", "rpm")])
         self.assertNotIn("kicad", queue[0])
-        self.assertIn("freecad", queue[0])
+        self.assertTrue(any("org.freecad.FreeCAD" in command for command in queue))

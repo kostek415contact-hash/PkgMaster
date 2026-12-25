@@ -4,6 +4,8 @@
 - The whole settings line flips its switch; larger check boxes; hand cursor.
 - A few settings are written off the interface thread, so the window no longer pauses.
 - Full documentation in English and Polish.
+- Profiles use the names of Fedora 45: 7zip, HandBrake-gui, Pencil2D; FreeCAD comes from Flathub;
+  arduino-builder is gone from Fedora and was removed.
 
 ## 0.23.0
 - Diagnostics page, hardware and network settings, boot menu and old kernels, snapshots, dnf history rollback.

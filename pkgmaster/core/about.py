@@ -33,7 +33,7 @@ mpv|mpv|Lightweight player|Lekki odtwarzacz
 kdenlive|Kdenlive|Video editor|Montaż wideo
 obs-studio|OBS Studio|Recording and streaming|Nagrywanie i transmisje
 audacity|Audacity|Audio editor|Edytor dźwięku
-handbrake-gui|HandBrake|Video converter|Konwerter wideo
+HandBrake-gui|HandBrake|Video converter|Konwerter wideo
 haruna|Haruna|Video player|Odtwarzacz wideo
 elisa-player|Elisa|Music player|Odtwarzacz muzyki
 k3b|K3b|Disc burning|Nagrywanie płyt
@@ -58,9 +58,8 @@ kdevelop|KDevelop|Code editor|Środowisko programistyczne
 com.visualstudio.code|VS Code|Code editor|Edytor kodu
 com.getpostman.Postman|Postman|For programmers: testing web services|Dla programistów: sprawdzanie usług sieciowych
 kicad|KiCad|Schematics and PCB|Schematy i płytki PCB
-freecad|FreeCAD|3D CAD|Projektowanie 3D
+org.freecad.FreeCAD|FreeCAD|3D CAD|Projektowanie 3D
 openscad|OpenSCAD|CAD from code|CAD z kodu
-arduino-builder|Arduino builder|Builds Arduino sketches|Kompilacja szkiców Arduino
 esptool|esptool|Flashes ESP chips|Wgrywanie na ESP
 minicom|minicom|Serial terminal|Terminal portu szeregowego
 cc.arduino.IDE2|Arduino IDE|Arduino programming|Programowanie Arduino
@@ -83,7 +82,7 @@ fastfetch|fastfetch|System information|Informacje o systemie
 gparted|GParted|Disk partitions|Partycje dysków
 filelight|Filelight|Disk usage map|Mapa zajętości dysku
 ark|Ark|Archives|Archiwa
-p7zip|7-Zip|Compression|Kompresja
+7zip|7-Zip|Compression|Kompresja
 timeshift|Timeshift|System snapshots|Migawki systemu
 kde-partitionmanager|KDE Partition Manager|Disk partitions|Partycje dysków
 com.github.tchx84.Flatseal|Flatseal|Flatpak permissions|Uprawnienia Flatpak
@@ -115,7 +114,7 @@ tv.kodi.Kodi|Kodi|Home media centre|Domowe centrum multimediów
 org.shotcut.Shotcut|Shotcut|Simple video editor|Prosty montaż wideo
 gwenview|Gwenview|Image viewer|Przeglądarka zdjęć
 kcolorchooser|KColorChooser|Colour picker|Pobieranie kolorów z ekranu
-pencil2d|Pencil2D|2D animation|Animacja 2D
+Pencil2D|Pencil2D|2D animation|Animacja 2D
 synfigstudio|Synfig Studio|Vector animation|Animacja wektorowa
 fontforge|FontForge|Font editor|Edytor czcionek
 hugin|Hugin|Panoramas|Sklejanie panoram
