@@ -17,9 +17,18 @@ GUIDE = (
     (("Keyboard", "Klawiatura"), (
         ("Ctrl+F search · F5 rescan · Delete remove ticked · Ctrl+Enter confirm · Ctrl+1…9 pages · F1 help",
          "Ctrl+F szukaj · F5 skanuj ponownie · Delete usuń zaznaczone · Ctrl+Enter potwierdź · Ctrl+1…9 zakładki · F1 pomoc"),)),
+    (("Documentation", "Dokumentacja"), (
+        ("The full guide: <a href=\"https://github.com/kostek415contact-hash/PkgMaster/blob/main/docs/en/GUIDE.md\">on GitHub</a>.",
+         "Pełna instrukcja: <a href=\"https://github.com/kostek415contact-hash/PkgMaster/blob/main/docs/pl/PRZEWODNIK.md\">na GitHubie</a>."),)),
 )
 
 NEWS = (
+    ("1.0.0", (
+        ("Buttons show when the pointer is over them and when pressed. A message says why a click has to wait.",
+         "Przyciski pokazują najechanie i wciśnięcie. Komunikat mówi, dlaczego kliknięcie musi poczekać."),
+        ("The whole settings line flips its switch; larger check boxes.", "Cała linia ustawienia przełącza przełącznik; większe pola wyboru."),
+        ("Full documentation in English and Polish on GitHub.", "Pełna dokumentacja po polsku i angielsku na GitHubie."),
+    )),
     ("0.23.0", (
         ("Diagnostics page: health, boot time, report for help, Flatpak permissions, firmware, going back.",
          "Strona Diagnostyka: stan systemu, czas startu, raport do pomocy, uprawnienia Flatpaków, firmware, cofanie zmian."),

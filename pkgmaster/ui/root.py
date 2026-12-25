@@ -2,6 +2,8 @@
 import json, uuid
 from PyQt6.QtCore import QCoreApplication, QObject, QProcess, pyqtSignal
 from ..core.commands import HELPER
+from ..i18n import tr
+from . import toast
 from .store import settings
 
 MARK = "\n\x1ePKGM "
@@ -29,6 +31,8 @@ class Session(QObject):
         self.jobs.append(job)
         if len(self.jobs) == 1:
             self.send()
+        else:
+            toast.show(tr("queued"))
         return job
 
     def send(self):

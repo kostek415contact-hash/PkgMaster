@@ -1,4 +1,10 @@
 # Changelog
+## 1.0.0
+- Buttons show hover and press, also inside panels and on cards. A message appears when a click has to wait.
+- The whole settings line flips its switch; larger check boxes; hand cursor.
+- A few settings are written off the interface thread, so the window no longer pauses.
+- Full documentation in English and Polish.
+
 ## 0.23.0
 - Diagnostics page, hardware and network settings, boot menu and old kernels, snapshots, dnf history rollback.
 - Ctrl+K search, icons from the Flatpak and Fedora catalogues, page fade.

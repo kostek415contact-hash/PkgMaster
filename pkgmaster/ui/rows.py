@@ -146,6 +146,15 @@ class SettingRow(QWidget):
         name.setMinimumWidth(LABEL_WIDTH)
         row.addWidget(name, 1)
         row.addWidget(control)
+        self.control = control
+        if isinstance(control, Switch):         # the whole line flips the switch
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def mouseReleaseEvent(self, event):
+        super().mouseReleaseEvent(event)
+        if (isinstance(self.control, Switch) and event.button() == Qt.MouseButton.LeftButton
+                and self.rect().contains(event.position().toPoint())):
+            self.control.click()        # does nothing while the switch is disabled
 
     def default(self, get, put, value, changed):
         """Show the restore button while get() differs from value."""

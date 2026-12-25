@@ -5,7 +5,7 @@ from PyQt6.QtCore import QProcess, QTimer
 from ...core import devices
 from ...core.commands import HELPER
 from ...i18n import tr
-from .. import root, tasks
+from .. import root, tasks, toast
 from ..inline import InlineBar
 from ..parts import Listing, button, buttons, note, value
 from ..rows import Combo, SettingRow, Switch
@@ -74,7 +74,8 @@ def sound(page, column):
         box = boxes[kind] = Combo()
         box.setEnabled(False)
         column.addWidget(SettingRow(tr("s_" + kind), box))
-        box.activated.connect(lambda _, k=kind, b=box: devices.set_sound(k, b.currentData()))
+        box.activated.connect(lambda _, k=kind, b=box: tasks.run(lambda d=b.currentData(), k=k: devices.set_sound(k, d),
+                                                             lambda _: toast.show(tr("saved_now"))))
     def show(found):
         for kind, (current, items) in found.items():
             box = boxes[kind]
@@ -86,7 +87,7 @@ def sound(page, column):
     def load():
         tasks.run(lambda: {kind: devices.sound(kind) for kind in ("sinks", "sources")}, show)
     page.on_first_show(load)
-    column.addWidget(buttons(("refresh", load)))
+    column.addWidget(buttons(("refresh", lambda: (load(), toast.show(tr("refreshed"))))))
 
 def bluetooth(page, column):
     power = Switch()
@@ -95,7 +96,8 @@ def bluetooth(page, column):
     listing = Listing()
     column.addWidget(listing)
     def toggle(address, on):
-        tasks.run(lambda: devices.bluetooth_connect(address, on), lambda _: load())
+        toast.show(tr("working"), 8000)
+        tasks.run(lambda: devices.bluetooth_connect(address, on), lambda _: (toast.show(tr("done_ok")), load()), toast.show)
     def show(found):
         powered, paired = found
         listing.clear()
@@ -112,7 +114,7 @@ def bluetooth(page, column):
         tasks.run(devices.bluetooth, show)
     power.toggled.connect(lambda on: tasks.run(lambda: devices.bluetooth_power(on), lambda _: load()))
     page.on_first_show(load)
-    column.addWidget(buttons(("refresh", load)))
+    column.addWidget(buttons(("refresh", lambda: (load(), toast.show(tr("refreshed"))))))
 
 def network(page, column):
     box = Combo()
@@ -136,7 +138,8 @@ def network(page, column):
             from ...core.scanner import run
             run(first)
             run(second)
-        tasks.run(work, lambda _: load())
+        toast.show(tr("working"), 8000)
+        tasks.run(work, lambda _: (toast.show(tr("saved_now")), load()), toast.show)
 
     def chosen(_):
         key = box.currentData()

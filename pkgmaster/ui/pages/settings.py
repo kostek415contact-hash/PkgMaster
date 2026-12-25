@@ -4,7 +4,7 @@ from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QFileDialog, QLabel
 from ...core import kde, maintenance, profiles, transfer
 from ...i18n import chosen, choose, tr
-from .. import root, tasks
+from .. import root, tasks, toast
 from ..rows import Combo, SettingRow, Sections, Switch
 from ..inline import InlineBar
 from ..parts import buttons
@@ -171,8 +171,8 @@ class SettingsPage(Sections):
             row.default(check.isChecked, check.setChecked, default != no, check.toggled)     # KDE's own default
 
     def change(self, where, value):
-        kde.write(*where, value)
         self.status.setText(tr("relogin"))
+        tasks.run(lambda: kde.write(*where, value), lambda _: toast.show(tr("saved_now")), self.status.setText)
 
     def save(self):
         path, _ = QFileDialog.getSaveFileName(self, tr("k_backup"), "kde-backup.tar.gz", "*.tar.gz")

@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import QApplication
 from .. import __version__
 from ..core.scanner import run
 from ..i18n import tr
-from . import desktop, tasks
+from . import desktop, tasks, toast
 from .shell import Shell
 from .store import settings
 from .pages.diagnostics import DiagnosticsPage
@@ -25,6 +25,7 @@ from .pages.wizard import WizardPage
 class MainWindow(Shell):
     def __init__(self):
         super().__init__()
+        self.setObjectName("main")
         self.instance = None                # the single-instance server, set by the start code
         self.home = HomePage()
         self.installed = InstalledPage()
@@ -93,11 +94,17 @@ class MainWindow(Shell):
 
     # ---- requests from the pages ----
     def plan(self, *request):
-        self.operations.plan(*request)
-        self.setCurrentWidget(self.operations)
+        self.operate(self.operations.plan, request)
 
     def task(self, *request):
-        self.operations.task(*request)
+        self.operate(self.operations.task, request)
+
+    def operate(self, start, request):
+        """Show the operation; say so when the click cannot be served because another one runs."""
+        if self.operations.busy():
+            toast.show(tr("busy_wait"))
+        else:
+            start(*request)
         self.setCurrentWidget(self.operations)
 
     def find_online(self, name):

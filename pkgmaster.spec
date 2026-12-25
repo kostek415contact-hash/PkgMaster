@@ -1,5 +1,5 @@
 Name:           pkgmaster
-Version:        0.23.0
+Version:        1.0.0
 Release:        1
 Summary:        Package manager helper for Fedora KDE
 License:        GPL-3.0-or-later
@@ -24,8 +24,13 @@ install -Dm644 %{src}/data/pkgmaster.svg %{buildroot}/usr/share/icons/hicolor/sc
 
 install -Dm755 %{src}/data/pkgmaster-helper %{buildroot}/usr/libexec/pkgmaster-helper
 install -Dm644 %{src}/data/io.github.pkgmaster.policy %{buildroot}/usr/share/polkit-1/actions/io.github.pkgmaster.policy
+install -Dm644 %{src}/README.md %{buildroot}/usr/share/doc/pkgmaster/README.md
+install -Dm644 %{src}/README.pl.md %{buildroot}/usr/share/doc/pkgmaster/README.pl.md
+install -Dm644 %{src}/docs/en/GUIDE.md %{buildroot}/usr/share/doc/pkgmaster/docs/en/GUIDE.md
+install -Dm644 %{src}/docs/pl/PRZEWODNIK.md %{buildroot}/usr/share/doc/pkgmaster/docs/pl/PRZEWODNIK.md
 
 %files
+/usr/share/doc/pkgmaster
 /usr/libexec/pkgmaster-helper
 /usr/share/polkit-1/actions/io.github.pkgmaster.policy
 /usr/bin/pkgmaster

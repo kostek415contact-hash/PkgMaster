@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import QApplication, QFileDialog, QPlainTextEdit
 from ...core import desktop_settings, services, tools
 from ...core.commands import HELPER
 from ...i18n import tr
-from .. import root, tasks
+from .. import root, tasks, toast
 from ..inline import InlineBar
 from ..parts import Listing, button, buttons, note, value
 from ..rows import Combo, SettingRow, Sections, Switch
@@ -44,11 +44,15 @@ class DiagnosticsPage(Sections):
             for line, count in errors[:15]:
                 listing.text((f"{count}×  " if count > 1 else "") + line[:300])
         def load():
+            listing.clear()
+            listing.text(tr("working"))
             tasks.run(lambda: (tools.failed_units(), tools.errors(), tools.temperatures()), show)
         self.loaders.append(load)
         def smart():
             disks.clear()
+            disks.text(tr("working"))
             def check(paths):
+                disks.clear()
                 for path in paths:
                     def done(code, text, path=path):
                         good = "PASSED" in text or ": OK" in text
@@ -89,8 +93,10 @@ class DiagnosticsPage(Sections):
                     with open(path, "w", encoding="utf-8") as f:
                         f.write(text.toPlainText())
                 except OSError as error:
-                    text.appendPlainText(str(error))
-        column.addWidget(buttons(("make_report", make), ("copy_info", lambda: QApplication.clipboard().setText(text.toPlainText())),
+                    toast.show(str(error))
+                else:
+                    toast.show(tr("saved", path))
+        column.addWidget(buttons(("make_report", make), ("copy_info", lambda: (QApplication.clipboard().setText(text.toPlainText()), toast.show(tr("copied_ok")))),
                                  ("save_file", save)))
         column.addWidget(text)
 
@@ -125,7 +131,7 @@ class DiagnosticsPage(Sections):
         def defaults():
             app = box.currentData()
             if app:
-                tasks.run(lambda: tools.restore(app), lambda _: load())
+                tasks.run(lambda: tools.restore(app), lambda _: (toast.show(tr("done_ok")), load()), toast.show)
         column.addWidget(buttons(("defaults", defaults)))
         self.loaders.append(lambda: tasks.run(tools.flatpaks, apps))
 
@@ -179,17 +185,24 @@ class DiagnosticsPage(Sections):
                 snapshots.add(f"#{number}  {date}  {description}", button(tr("delete_snap"), lambda n=number: delete(n)))
         def listed():
             root.ask(["snapshots"], show_snapshots)
+        def change(argv):
+            toast.show(tr("working"), 8000)
+            def done(code, _):
+                toast.show(tr("failed_op", code) if code else tr("done_ok"))
+                listed()
+            root.ask(argv, done)
         def delete(number):
-            ask.confirm(tr("delete_snapshot", number), lambda: root.ask(["snap-delete", number], lambda *_: listed()))
+            ask.confirm(tr("delete_snapshot", number), lambda: change(["snap-delete", number]))
         column.addWidget(buttons(
             ("show_snapshots", listed),
-            ("new_snapshot", lambda: root.ask(["snapshot"], lambda *_: listed())),
+            ("new_snapshot", lambda: change(["snapshot"])),
             ("setup_snapshots", lambda: self.request.emit("setup_snapshots", None,
                                                           [[*HELPER, "run", "snap-install"], [*HELPER, "run", "snap-setup"]]))))
         schedule = Combo()
         schedule.addItem(tr("choose"), "")
         for key in ("off", "daily", "weekly"):
             schedule.addItem(tr("weekly_up" if key == "weekly" else key), key)
-        schedule.activated.connect(lambda _: schedule.currentData() and root.ask(["snap-timer", schedule.currentData()], lambda *_: None))
+        schedule.activated.connect(lambda _: schedule.currentData() and root.ask(
+            ["snap-timer", schedule.currentData()], lambda code, _: toast.show(tr("failed_op", code) if code else tr("saved_now"))))
         column.addWidget(SettingRow(tr("snap_schedule"), schedule))
         column.addWidget(snapshots)

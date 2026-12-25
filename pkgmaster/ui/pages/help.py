@@ -12,6 +12,7 @@ def text(html):
     label = QLabel(html, wordWrap=True)
     label.setTextFormat(Qt.TextFormat.RichText)
     label.setContentsMargins(0, 0, 0, 10)
+    label.setOpenExternalLinks(True)
     return label
 
 class HelpPage(Sections):

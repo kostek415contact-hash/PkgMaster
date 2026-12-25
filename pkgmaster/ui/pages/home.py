@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QProgressB
 from ...core import history, machine, services
 from ...core.commands import UPDATE_ALL
 from ...i18n import tr
-from .. import tasks
+from .. import tasks, toast
 from ..banner import RebootBanner
 from ..widgets import card
 
@@ -59,7 +59,7 @@ class HomePage(QWidget):
         box.addLayout(grid)
         line = QHBoxLayout()
         again = QPushButton(tr("check_now"))
-        again.clicked.connect(lambda _: self.refresh())
+        again.clicked.connect(lambda _: (self.refresh(), toast.show(tr("refreshed"))))
         line.addStretch()
         line.addWidget(again)
         box.addLayout(line)

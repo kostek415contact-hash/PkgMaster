@@ -116,7 +116,13 @@ class CardDelegate(QStyledItemDelegate):
         if card.button:
             push = button_box(box, option.fontMetrics, card.button)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(theme.c("#6f8fb0" if card.live else "#3a4654")))
+            view = self.parent()
+            over = card.live and view.pointer is not None and push.contains(view.pointer)
+            down = over and view.down == index.row()
+            fill = "#3a4654" if not card.live else "#5a7796" if down else "#84a2c0" if over else "#6f8fb0"
+            p.setBrush(QColor(theme.c(fill)))
+            if down:
+                push = push.translated(0, 1)
             p.drawRoundedRect(push, 14, 14)
             p.setPen(QColor(theme.c("#111418" if card.live else "#8b95a1")))
             p.drawText(push, Qt.AlignmentFlag.AlignCenter, card.button)
@@ -130,6 +136,7 @@ class CardList(QListView):
     def __init__(self):
         super().__init__(objectName="cards")
         self.cards = CardModel()
+        self.pointer, self.down = None, -1          # for drawing the button under the mouse
         self.setModel(self.cards)
         self.setViewMode(QListView.ViewMode.IconMode)
         self.setMovement(QListView.Movement.Static)
@@ -170,8 +177,46 @@ class CardList(QListView):
             card.checked = not card.checked
             self.repaint_cards()
 
+    def button_at(self, position):
+        """The card whose button is under the position, or None."""
+        index = self.indexAt(position)
+        if index.isValid():
+            card = index.data(Qt.ItemDataRole.UserRole)
+            box = self.visualRect(index).adjusted(5, 5, -5, -5)
+            if card.button and card.live and button_box(box, self.fontMetrics(), card.button).contains(position):
+                return index
+        return None
+
+    def mouseMoveEvent(self, event):
+        super().mouseMoveEvent(event)
+        self.pointer = event.position().toPoint()
+        over = self.button_at(self.pointer) is not None
+        self.viewport().setCursor(Qt.CursorShape.PointingHandCursor if over else Qt.CursorShape.ArrowCursor)
+        self.viewport().update()
+
+    def leaveEvent(self, event):
+        super().leaveEvent(event)
+        self.pointer, self.down = None, -1
+        self.viewport().update()
+
+    def mousePressEvent(self, event):
+        super().mousePressEvent(event)
+        self.press(event)
+
+    def mouseDoubleClickEvent(self, event):
+        super().mouseDoubleClickEvent(event)
+        self.press(event)
+
+    def press(self, event):
+        self.pointer = event.position().toPoint()
+        index = self.button_at(self.pointer)
+        self.down = index.row() if index is not None and event.button() == Qt.MouseButton.LeftButton else -1
+        self.viewport().update()
+
     def mouseReleaseEvent(self, event):
         super().mouseReleaseEvent(event)
+        self.down = -1
+        self.viewport().update()
         index = self.indexAt(event.position().toPoint())
         if not index.isValid() or event.button() != Qt.MouseButton.LeftButton:
             return

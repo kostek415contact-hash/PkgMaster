@@ -549,3 +549,21 @@ PL.update({
     'st_fw_update': 'Aktualizacja firmware',
 })
 EN["delete_snap"], PL["delete_snap"] = "Delete", "Usuń"
+
+# 1.0.0
+EN.update({
+    'busy_wait': 'Another operation is running. Wait until it ends.',
+    'queued': 'Waiting: it will run after the current operation.',
+    'working': 'Working…',
+    'saved_now': 'Saved.',
+    'refreshed': 'Refreshing…',
+    'copied_ok': 'Copied to the clipboard.',
+})
+PL.update({
+    'busy_wait': 'Trwa inna operacja. Poczekaj, aż się skończy.',
+    'queued': 'Czeka: wykona się po bieżącej operacji.',
+    'working': 'Pracuję…',
+    'saved_now': 'Zapisano.',
+    'refreshed': 'Odświeżam…',
+    'copied_ok': 'Skopiowano do schowka.',
+})

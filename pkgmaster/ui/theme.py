@@ -81,6 +81,10 @@ def c(color):
     dark = _lum(bg) < 128
     if color == BASE["accent"]:
         return accent
+    if color == "#84a2c0":                                  # pointer over a primary button
+        return mix(accent, "#ffffff", .16)
+    if color == "#5a7796":                                  # the same while pressed
+        return mix(accent, "#000000", .22)
     if color == "#111418":                                  # text on the accent colour
         return "#111418" if _lum(accent) > 110 else "#ffffff"
     if color in ACCENT_TEXT:
@@ -140,7 +144,7 @@ QProgressBar{background:#333333;border:0;border-radius:3px;max-height:6px;color:
 QProgressBar::chunk{background:#6f8fb0;border-radius:3px}
 QProgressBar#disk{background:#232323;border-radius:8px;max-height:30px;color:#e4e4e4;text-align:center}
 QProgressBar#disk::chunk{background:#3d5873;border-radius:8px}
-QCheckBox::indicator,QTableView::indicator,QListWidget::indicator{width:14px;height:14px;border:1px solid #6b6b6b;border-radius:4px;background:transparent}
+QCheckBox::indicator,QTableView::indicator,QListWidget::indicator{width:18px;height:18px;border:1px solid #6b6b6b;border-radius:4px;background:transparent}
 QCheckBox::indicator:checked,QTableView::indicator:checked,QListWidget::indicator:checked{background:#6f8fb0;border-color:#6f8fb0}
 QFrame#card,QGroupBox{background:#232323;border:1px solid #2b2b2b;border-radius:16px}
 QFrame#card QWidget,QGroupBox QWidget{background:#232323}
@@ -196,6 +200,19 @@ QLabel#heading{font-size:22px;font-weight:600}
 QLabel#hint{color:#8f8f8f;font-size:13px}
 QLabel#group{color:#8a8a8a;font-size:11px;padding:14px 8px 4px 8px}
 QLabel#details{background:#232323;border:1px solid #2b2b2b;border-radius:16px;padding:18px}
+QPushButton:hover,QFrame#panel QPushButton:hover,QFrame#card QPushButton:hover,QGroupBox QPushButton:hover,QFrame#ask QPushButton:hover{background:#383838;border-color:#6b6b6b}
+QPushButton:pressed,QFrame#panel QPushButton:pressed,QFrame#card QPushButton:pressed,QGroupBox QPushButton:pressed,QFrame#ask QPushButton:pressed{background:#3a4654;border-color:#6f8fb0;padding:9px 15px 5px 17px}
+QPushButton#primary:hover,QFrame#panel QPushButton#primary:hover,QFrame#card QPushButton#primary:hover,QGroupBox QPushButton#primary:hover,QFrame#ask QPushButton#primary:hover{background:#84a2c0;border-color:#84a2c0}
+QPushButton#primary:pressed,QFrame#panel QPushButton#primary:pressed,QFrame#card QPushButton#primary:pressed,QGroupBox QPushButton#primary:pressed,QFrame#ask QPushButton#primary:pressed{background:#5a7796;border-color:#5a7796}
+QPushButton:disabled,QFrame#panel QPushButton:disabled,QFrame#card QPushButton:disabled{background:transparent;color:#666666;border-color:#2c2c2c}
+QPushButton#primary:disabled,QFrame#panel QPushButton#primary:disabled,QFrame#card QPushButton#primary:disabled,QGroupBox QPushButton#primary:disabled,QFrame#ask QPushButton#primary:disabled{background:#3a4654;border-color:#3a4654;color:#8b95a1}
+QPushButton#nav:hover{background:#2d2d2d;border:0}
+QPushButton#nav:pressed{background:#3a4654;border:0;padding:8px 9px 4px 11px}
+QPushButton#chip:checked{background:#2f3a46;border-color:#6f8fb0}
+QPushButton#info,QFrame#panel QPushButton#info{border:0;background:transparent;padding:0 4px}
+QPushButton#info:hover,QFrame#panel QPushButton#info:hover{background:#2d2d2d}
+QPushButton#info:pressed,QFrame#panel QPushButton#info:pressed{background:#3a4654;padding:1px 3px 0 5px}
+QLabel#toast{background:#2f3a46;color:#e4e4e4;border:1px solid #6f8fb0;border-radius:14px;padding:9px 18px}
 """
 
 def style():

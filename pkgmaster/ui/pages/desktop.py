@@ -3,7 +3,7 @@ from PyQt6.QtCore import QProcess
 from PyQt6.QtWidgets import QApplication, QLabel, QPushButton
 from ...core import desktop_settings as d, devices, kde
 from ...i18n import LANG, tr
-from .. import tasks
+from .. import tasks, toast
 from ..rows import Combo, SettingRow, Switch
 
 SECTIONS = (("screen", "x_screen", "history"), ("windows", "x_windows", "box"), ("input", "x_input", "settings"),
@@ -25,13 +25,17 @@ def about_computer(column):
     tasks.run(d.about, show)
     copy.clicked.connect(lambda _: QApplication.clipboard().setText("\n".join(f"{tr(k)}: {v}" for k, v in facts)))
 
+def apply(change, *args):
+    """Change a setting off the UI thread and say that it happened."""
+    tasks.run(lambda: change(*args), lambda _: toast.show(tr("saved_now")), toast.show)
+
 def default_programs(column):
     boxes = {}
     for role, _ in d.ROLES:
         box = boxes[role] = Combo()
         box.setEnabled(False)
         column.addWidget(SettingRow(tr(role), box))
-        box.activated.connect(lambda _, r=role, b=box: b.currentData() and d.set_handler(r, b.currentData()))
+        box.activated.connect(lambda _, r=role, b=box: b.currentData() and apply(d.set_handler, r, b.currentData()))
     def show(found):
         programs, current = found
         for role, box in boxes.items():
@@ -54,7 +58,7 @@ def power(column):
         box.setCurrentIndex(max(0, box.findData(current)))
         box.setEnabled(bool(available))
     tasks.run(d.power, show)
-    box.activated.connect(lambda _: d.set_power(box.currentData()))
+    box.activated.connect(lambda _: apply(d.set_power, box.currentData()))
 
 def virtual_desktops(page, column):
     box = Combo()
@@ -66,7 +70,7 @@ def virtual_desktops(page, column):
             box.setCurrentIndex(min(number, 10) - 1)
             box.setEnabled(True)
     page.on_first_show(lambda: tasks.run(devices.desktops, show))
-    box.activated.connect(lambda i: tasks.run(lambda: devices.set_desktops(i + 1)))
+    box.activated.connect(lambda i: apply(devices.set_desktops, i + 1))
 
 def kde_sections(page):
     """One section per group of ITEMS; values are read once, in the background."""

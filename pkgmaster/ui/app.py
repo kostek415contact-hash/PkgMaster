@@ -4,6 +4,7 @@ from PyQt6.QtGui import QIcon
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import QApplication
 from . import desktop, theme
+from .pointer import Pointer
 from .store import settings
 from .window import MainWindow
 
@@ -21,6 +22,7 @@ def main():
     QLocalServer.removeServer(name)
     server = QLocalServer(app)
     server.listen(name)
+    app.installEventFilter(Pointer(app))
     app.setStyleSheet(theme.style())        # before the widgets exist, so they are styled once (loads the theme)
     window = MainWindow()
     window.instance = server

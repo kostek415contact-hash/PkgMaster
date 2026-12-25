@@ -4,7 +4,7 @@ from PyQt6.QtWidgets import (QCheckBox, QFileDialog, QHBoxLayout, QLabel, QLineE
     QListWidgetItem, QPlainTextEdit, QPushButton, QTabWidget, QTextBrowser, QVBoxLayout, QWidget)
 from ...core import external as x
 from ...i18n import tr
-from .. import tasks
+from .. import tasks, toast
 
 class ExternalPage(QWidget):
     changed = pyqtSignal()
@@ -66,6 +66,7 @@ class ExternalPage(QWidget):
 
     def run(self, work, then):
         if self.busy():
+            toast.show(tr("busy_wait"))
             return
         self.verdict.setText(tr("x_working"))
         self.job = tasks.run(work, then, self.verdict.setText)
