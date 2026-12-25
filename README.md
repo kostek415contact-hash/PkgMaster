@@ -12,6 +12,7 @@ Start **PkgMaster** from the application menu, or run `pkgmaster` (`--list`, `--
 ## Features
 | Tab | What it does |
 |---|---|
+| Start | Waiting updates, disk space, restart notice, recent operations |
 | Installed | All packages, drivers matched to hardware, duplicates, removal with preview |
 | Download | Search dnf and Flatpak, install |
 | Operations | Preview, progress, speed chart, retry, preview-only mode, snapper snapshot |

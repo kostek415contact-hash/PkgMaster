@@ -1,13 +1,18 @@
 """Operations panel: preview with dnf, confirm, then run through pkexec."""
 import os, shlex, shutil, time
 from PyQt6.QtCore import QProcess, QTimer, pyqtSignal
-from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout, QWidget
-from ...core import history
+from PyQt6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QProgressBar, QPushButton,
+    QVBoxLayout, QWidget)
+from ...core import history, machine
 from ...core.scanner import run
-from ...core.commands import FLATPAK_UPDATE, HELPER, blocked, commands, problem, speed, speed_bytes, steps, summary
+from ...core.commands import (FLATPAK_UPDATE, HELPER, blocked, commands, describe, package_done, problem, speed,
+    speed_bytes, steps, summary, transaction)
 from ...i18n import tr
-from .. import root, tasks
+from .. import root, tasks, theme
+from ..banner import RebootBanner
 from ..chart import Chart
+from ..lineicons import pixmap
+from ..steps import StepList
 from ..store import jobs
 
 class OperationsPage(QWidget):
@@ -17,12 +22,19 @@ class OperationsPage(QWidget):
     def __init__(self):
         super().__init__()
         self.process, self.queue, self.action, self.output, self.entry = None, [], "", "", None
-        self.title = QLabel(tr("idle"))
-        self.info = QLabel()
+        self.mark, self.title = QLabel(), QLabel(tr("idle"), objectName="huge", wordWrap=True)
+        self.info = QLabel(tr("idle_hint"), objectName="hint", wordWrap=True)
+        self.percent = QLabel(objectName="huge")
         self.summary = QLabel(objectName="hint", wordWrap=True)
-        self.bar = QProgressBar()
+        self.stats = QHBoxLayout()
+        self.list = StepList()
+        self.banner = RebootBanner()
+        self.bar = QProgressBar(objectName="big")
         self.log = QPlainTextEdit(readOnly=True, objectName="term")
         self.log.setMaximumBlockCount(1500)     # an unbounded log makes the window stutter
+        self.log.hide()
+        self.details = QPushButton(tr("log"), checkable=True)
+        self.details.toggled.connect(self.show_log)
         self.pending, self.heard = "", 0.0
         self.timer = QTimer(self, interval=300)
         self.timer.timeout.connect(self.tick)
@@ -38,21 +50,73 @@ class OperationsPage(QWidget):
         self.snapshot.setToolTip("" if can else tr("nosnapper"))
         self.dry.toggled.connect(lambda on: self.confirm.setEnabled(not on and bool(self.queue) and not self.busy()))
         foot, box = QHBoxLayout(), QVBoxLayout(self)
+        box.setContentsMargins(0, 0, 0, 0)
+        head = QFrame(objectName="card")
+        top = QVBoxLayout(head)
+        line, words = QHBoxLayout(), QVBoxLayout()
+        words.addWidget(self.title)
+        words.addWidget(self.info)
+        line.addWidget(self.mark)
+        line.addLayout(words, 1)
+        line.addWidget(self.percent)
+        top.addLayout(line)
+        top.addWidget(self.bar)
+        self.chart = Chart()
+        self.chart.setMaximumHeight(90)
+        self.chart.hide()
+        for w in (self.banner, head):
+            box.addWidget(w)
+        box.addLayout(self.stats)
+        for w in (self.summary, self.chart):
+            box.addWidget(w)
+        box.addWidget(self.list, 3)
+        box.addWidget(self.log, 2)
+        box.addStretch()
+        foot.addWidget(self.details)
         foot.addWidget(self.dry)
         foot.addWidget(self.snapshot)
-        foot.addWidget(self.info, 1)
+        foot.addStretch()
         foot.addWidget(self.cancel)
         foot.addWidget(self.skip)
         foot.addWidget(self.confirm)
-        self.chart = Chart()
-        for w in (self.title, self.summary, self.bar, self.chart, self.log):
-            box.addWidget(w)
         box.addLayout(foot)
+        self.state("play")
         self.confirm.clicked.connect(self.execute)
         self.cancel.clicked.connect(self.reset)
 
     def busy(self):
         return self.process is not None
+
+    def state(self, name):
+        """The big mark next to the title: play, check or warn."""
+        color = {"check": "#8fb89a", "warn": "#e3c58a"}.get(name, "#6f8fb0")
+        self.mark.setPixmap(pixmap(name, theme.c(color), 34))
+        self.bar.setVisible(self.busy() or name != "play")
+
+    def show_log(self, on):
+        self.log.setVisible(on)
+        self.details.setChecked(on)
+
+    def chips(self, texts):
+        while self.stats.count():
+            widget = self.stats.takeAt(0).widget()
+            if widget:
+                widget.hide()
+                widget.deleteLater()
+        for text in texts:
+            self.stats.addWidget(QLabel(text, objectName="stat"))
+        self.stats.addStretch()
+
+    def add_steps(self, run_commands):
+        """A row for every command that the package rows do not already describe."""
+        for command in run_commands:
+            key, what = describe(command)
+            self.list.add(tr(key), what, command=tuple(command))
+
+    def mark_step(self, command, state):
+        for number, row in enumerate(self.list.rows()):
+            if row.get("command") == tuple(command):
+                self.list.change(number, state=state)
 
     def plan(self, action, rpms, flatpaks):
         if self.busy():
@@ -62,6 +126,8 @@ class OperationsPage(QWidget):
         self.entry = {"action": "install" if action == "setup" else action, "rpms": list(rpms), "affected": [],
                       "flatpaks": [list(f) for f in flatpaks]}
         preview, self.queue = commands(action, rpms, flatpaks)
+        if not preview:
+            self.add_steps(self.queue)
         self.title.setText(tr("plan_" + action))
         if action != "remove":
             self.summary.setText(tr("sum_count", len(rpms) + len(flatpaks), ", ".join([*rpms, *(a for a, _ in flatpaks)])))
@@ -80,6 +146,8 @@ class OperationsPage(QWidget):
         self.entry, self.queue = {"task": key}, run
         self.title.setText(tr(key))
         self.log.setPlainText("\n".join(shlex.join(c) for c in run) + "\n\n")
+        if not preview:
+            self.add_steps(run)
         self.cancel.setEnabled(True)
         if preview:
             self.start(preview, self.previewed)
@@ -95,9 +163,16 @@ class OperationsPage(QWidget):
         self.info.clear()
         self.summary.clear()
         self.skip.hide()
+        self.list.clear()
+        self.chips([])
+        self.percent.clear()
+        self.chart.hide()
+        self.show_log(False)
         self.bar.setRange(0, 100)
         self.bar.setValue(0)
         self.title.setText(tr("idle"))
+        self.info.setText(tr("idle_hint"))
+        self.state("play")
         self.confirm.setText(tr("confirm"))
         self.confirm.setEnabled(False)
         self.cancel.setEnabled(False)
@@ -110,6 +185,8 @@ class OperationsPage(QWidget):
         self.confirm.setEnabled(False)
         self.cancel.setEnabled(False)
         self.bar.setRange(0, 0)
+        self.bar.setVisible(True)
+        self.percent.clear()
         if command[:2] == HELPER:
             job = self.process = root.submit([f"jobs={jobs()}", *command[2:]])
             job.output.connect(self.feed)
@@ -141,9 +218,16 @@ class OperationsPage(QWidget):
             done, total = counted
             self.bar.setRange(0, total)
             self.bar.setValue(done)
+            self.percent.setText(f"{100 * done // total if total else 0}%")
+        for number, row in enumerate(self.list.rows()):
+            if "package" in row and row["state"] != "done":
+                state = package_done(row["package"], self.output)
+                if state and state != row["state"]:
+                    self.list.change(number, state=state)
         rate = speed(self.output)
         passed = int(time.monotonic() - self.began)
         if rate and text.strip():
+            self.chart.show()
             self.chart.add(speed_bytes(rate))
         quiet = int(time.monotonic() - self.heard)
         self.info.setText(tr("elapsed", passed // 60, passed % 60) + (f" · {rate}" if rate else ""))
@@ -177,6 +261,15 @@ class OperationsPage(QWidget):
         else:
             self.title.setText(tr("check"))
             self.confirm.setEnabled(not self.dry.isChecked())
+        self.info.setText("")
+        if "Nothing to do" in self.output:
+            self.state("check")
+        elif not self.confirm.isEnabled() and not self.dry.isChecked():
+            self.state("warn")
+            self.show_log(True)
+        else:
+            self.state("play")
+        self.bar.setVisible(False)
         if FLATPAK_UPDATE in self.queue:
             tasks.run(lambda: run(["flatpak", "remote-ls", "--updates", "--columns=application"]),
                       lambda names: self.log.appendPlainText("\nFlatpak: " + (", ".join(names.split()) or "-")))
@@ -187,15 +280,26 @@ class OperationsPage(QWidget):
 
     def summarise(self):
         download, change, skipped = summary(self.output)
-        parts = [self.summary.text()] if self.summary.text() else []
+        rows = transaction(self.output)
+        for row in rows:
+            was = f"{row['old']}  →  " if row["old"] else ""
+            self.list.add(row["name"], f"{tr('k_' + row['kind'])} · {was}{row['version']}", row["size"], package=row)
+        self.add_steps([c for c in self.queue if c[:2] != HELPER])
+        chips = [tr("sum_packages", len(rows))] if rows else []
         if download:
-            parts.append(tr("sum_download", download))
+            chips.append(tr("sum_download", download))
         if change:
-            parts.append(tr("sum_disk", change))
-        parts.append(tr("sum_free", f"{shutil.disk_usage('/').free / 1e9:.0f} GB"))
-        if skipped:
-            parts.append(tr("sum_skipped", ", ".join(skipped)))
-        self.summary.setText("\n".join(parts))
+            chips.append(tr("sum_disk", change))
+        chips.append(tr("sum_free", f"{machine.free_space() / 1e9:.0f} GB"))
+        self.chips(chips)
+        self.summary.setText(tr("sum_skipped", ", ".join(skipped)) if skipped else "")
+        if any(row["kind"] == "upgrade" for row in rows):
+            tasks.run(machine.security_updates, self.mark_security)
+
+    def mark_security(self, names):
+        for number, row in enumerate(self.list.rows()):
+            if row.get("package", {}).get("name") in names:
+                self.list.change(number, badge=tr("security"))
 
     def execute(self):
         if self.queue and not self.busy() and not self.dry.isChecked():
@@ -205,11 +309,18 @@ class OperationsPage(QWidget):
                     self.entry["snap"] = True
             self.title.setText(tr("running"))
             self.current = self.queue.pop(0)
+            if self.current == [*HELPER, "snapshot"] and not any(r.get("command") == tuple(self.current) for r in self.list.rows()):
+                self.add_steps([self.current])
+            self.mark_step(self.current, "working")
+            self.info.setText(tr(describe(self.current)[0]))
             self.confirm.setText(tr("confirm"))
             self.start(self.current, self.executed)
 
     def executed(self, code):
+        self.mark_step(self.current, "failed" if code else "done")
         if code:
+            self.state("warn")
+            self.show_log(True)
             self.queue.insert(0, self.current)
             reason = problem(self.output, code)
             self.title.setText(tr(reason) if reason else tr("failed_op", code))
@@ -220,6 +331,16 @@ class OperationsPage(QWidget):
             return self.execute()
         else:
             self.title.setText(tr("finished"))
+            passed = int(time.monotonic() - self.began)
+            self.info.setText(tr("elapsed", passed // 60, passed % 60))
+            self.state("check")
+            self.percent.setText("100%")
+            for number, row in enumerate(self.list.rows()):
+                if "package" in row:
+                    self.list.change(number, state="done")
+            tasks.run(machine.reboot_needed, self.banner.setVisible)
+            if self.current[2:] == ["run", "nvidia-build"]:
+                self.banner.show()
             try:
                 if "action" in self.entry:
                     history.add(self.entry)

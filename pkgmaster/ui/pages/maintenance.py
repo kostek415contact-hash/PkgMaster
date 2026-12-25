@@ -3,7 +3,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
     QProgressBar, QPushButton, QTabWidget, QVBoxLayout, QWidget)
 from ...core import about, maintenance as m, services as s
-from ...core.commands import FLATPAK_UNUSED, FLATPAK_UPDATE, HELPER
+from ...core.commands import FLATPAK_UNUSED, FLATPAK_UPDATE, HELPER, UPDATE_ALL
 from ...i18n import tr
 from .. import root, tasks
 from ..icons import icon
@@ -24,7 +24,7 @@ class MaintenancePage(QTabWidget):
         grid = QGridLayout()
         box.addLayout(grid)
         for n, (key, picture, preview, commands) in enumerate((
-                ("m_all", "update", [*HELPER, "preview", "upgrade"], [[*HELPER, "run", "upgrade"], FLATPAK_UPDATE]),
+                (UPDATE_ALL[0], "update", UPDATE_ALL[1], UPDATE_ALL[2]),
                 ("m_upgrade", "update", [*HELPER, "preview", "upgrade"], [[*HELPER, "run", "upgrade"]]),
                 ("m_flatpak", "box", None, [FLATPAK_UPDATE]),
                 ("m_clean", "broom", None, [[*HELPER, "run", "clean"]]),

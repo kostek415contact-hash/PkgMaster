@@ -30,7 +30,7 @@ def download(url, digest, folder=None):
     folder.mkdir(parents=True, exist_ok=True)
     with urllib.request.urlopen(url, timeout=120) as r:
         data = r.read()
-    if digest.startswith("sha256:") and hashlib.sha256(data).hexdigest() != digest[7:]:
+    if not digest.startswith("sha256:") or hashlib.sha256(data).hexdigest() != digest[7:]:
         raise ValueError("checksum mismatch")
     target = folder / url.rsplit("/", 1)[-1]
     target.write_bytes(data)

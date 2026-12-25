@@ -20,6 +20,14 @@ GUIDE = (
 )
 
 NEWS = (
+    ("0.21.0", (
+        ("New look of the operations page: a list with progress instead of a console. The log is under a button.",
+         "Nowy wygląd operacji: lista z postępem zamiast konsoli. Dziennik jest pod przyciskiem."),
+        ("Start page: waiting updates, disk space and recent operations.", "Strona Start: czekające aktualizacje, miejsce na dysku i ostatnie operacje."),
+        ("Old and new versions before an update; security fixes are marked.", "Przed aktualizacją stara i nowa wersja; poprawki bezpieczeństwa są oznaczone."),
+        ("A restart notice, and updates from the tray menu.", "Informacja o potrzebie restartu i aktualizacje z menu w zasobniku."),
+        ("Self-update now requires a matching checksum.", "Samoaktualizacja wymaga teraz zgodnej sumy kontrolnej."),
+    )),
     ("0.20.0", (
         ("The password is asked once, not at every operation.", "Hasło podajesz raz, nie przy każdej operacji."),
         ("Profiles: only well-known programs are ticked; groups and a description after clicking a card.",

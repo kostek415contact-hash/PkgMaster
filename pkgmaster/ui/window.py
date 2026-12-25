@@ -12,6 +12,7 @@ from .pages.download import DownloadPage
 from .pages.external import ExternalPage
 from .pages.help import HelpPage
 from .pages.history import HistoryPage
+from .pages.home import HomePage
 from .pages.installed import InstalledPage
 from .pages.maintenance import MaintenancePage
 from .pages.operations import OperationsPage
@@ -23,6 +24,7 @@ class MainWindow(Shell):
     def __init__(self):
         super().__init__()
         self.instance = None                # the single-instance server, set by the start code
+        self.home = HomePage()
         self.installed = InstalledPage()
         self.download = DownloadPage(lambda: self.installed.packages)
         self.operations = OperationsPage()
@@ -42,6 +44,7 @@ class MainWindow(Shell):
 
     def add_pages(self):
         for page, title, picture, extra in (
+                (self.home, "home", "home", None),
                 (self.installed, "installed", "list", self.installed.side),
                 (self.download, "download", "download", None),
                 (self.operations, "operations", "play", None),
@@ -62,6 +65,9 @@ class MainWindow(Shell):
         for done in (self.maintenance.refresh, self.history.refresh, self.installed.rescan):
             self.operations.changed.connect(done)
         self.operations.updated.connect(self.restart)
+        self.operations.changed.connect(self.home.refresh)
+        self.home.request.connect(self.task)
+        self.home.open.connect(self.go_to)
         self.external.changed.connect(self.installed.rescan)
         self.installed.loaded.connect(self.profiles.refresh)
         self.installed.find_online.connect(self.find_online)
@@ -92,6 +98,13 @@ class MainWindow(Shell):
     def show_imported(self):
         self.profiles.reload(tr("moved"))
         self.setCurrentWidget(self.profiles)
+
+    def go_to(self, place):
+        if place == "profiles":
+            self.setCurrentWidget(self.profiles)
+        else:
+            self.setCurrentWidget(self.maintenance)
+            self.maintenance.setCurrentWidget(self.maintenance.drivers) if place == "drivers" else self.maintenance.setCurrentIndex(0)
 
     def assistant(self):
         self.wizard.start()

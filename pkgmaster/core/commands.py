@@ -92,3 +92,57 @@ def codec_queue(fusion_missing, free_ffmpeg, amd):
     if amd:
         queue.append([*HELPER, "run", "setup", "mesa-va-drivers-freeworld"])
     return queue
+
+UPDATE_ALL = ("m_all", [*HELPER, "preview", "upgrade"], [[*HELPER, "run", "upgrade"], FLATPAK_UPDATE])
+
+_SECTIONS = (("Installing", "install"), ("Upgrading", "upgrade"), ("Removing", "remove"),
+             ("Downgrading", "downgrade"), ("Reinstalling", "reinstall"))
+
+def transaction(preview):
+    """Rows of the dnf preview table: dicts with kind, name, version, old, size."""
+    rows, kind = [], None
+    for line in preview.splitlines():
+        if line.startswith("Transaction Summary"):
+            break
+        if line and not line.startswith(" "):
+            kind = next((k for start, k in _SECTIONS if line.startswith(start) and line.endswith(":")), None)
+            continue
+        words = line.split()
+        if not kind or not words:
+            continue
+        if words[0] == "replacing":
+            if rows and len(words) > 3:
+                rows[-1]["old"] = words[3]
+        elif len(words) >= 5 and words[1] in ("x86_64", "noarch", "i686"):
+            rows.append({"kind": kind, "name": words[0], "version": words[2], "old": "", "size": " ".join(words[4:6])})
+    return rows
+
+def describe(command):
+    """(translation key, argument) for a command, in place of the command line."""
+    if command[:2] == HELPER:
+        args = [a for a in command[2:] if not a.startswith("jobs=")]
+        if args[:1] == ["snapshot"]:
+            return "st_snapshot", ""
+        verb = args[1] if len(args) > 1 else ""
+        if verb in ("setup", "install"):
+            return "st_install", ", ".join(args[2:])
+        if verb == "remove":
+            return "st_remove", ", ".join(args[2:])
+        return "st_" + verb.replace("-", "_"), ""
+    if command[0] == "flatpak":
+        if command[1] in ("install", "uninstall") and "--unused" not in command:
+            return "st_install" if command[1] == "install" else "st_remove", command[-1]
+        return "st_flatpak_update" if command[1] == "update" else "st_unused", ""
+    return "st_self", ""
+
+def package_done(row, output):
+    """"done" (installed or removed), "fetched" (downloaded) or "" for a preview row, from dnf's output."""
+    version = row["version"].split(":")[-1]
+    seen = re.compile(rf"(?<![\w+-]){re.escape(row['name'])}-(?:\d+:)?{re.escape(version)}")
+    state = ""
+    for line in output.splitlines():
+        if "100%" in line and seen.search(line):
+            if re.search(r"(Installing|Upgrading|Removing|Erasing|Reinstalling|Downgrading) ", line):
+                return "done"
+            state = "fetched"
+    return state

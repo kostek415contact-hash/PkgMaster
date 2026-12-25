@@ -164,6 +164,12 @@ QFrame#ask{border:1px solid #6f8fb0;border-radius:14px}
 QFrame#ask QPushButton#primary{background:#6f8fb0}
 QPushButton#chip{border:1px solid #2b2b2b;border-radius:13px;padding:4px 14px}
 QPushButton#chip:checked{background:#2f3a46;border-color:#6f8fb0}
+QLabel#stat{background:#232323;border:1px solid #2b2b2b;border-radius:12px;padding:6px 12px}
+QListWidget#steps{background:transparent;border:0;outline:0}
+QProgressBar#big{max-height:10px;border-radius:5px}
+QProgressBar#big::chunk{border-radius:5px}
+QLabel#huge{font-size:22px;font-weight:600}
+QFrame#banner{border:1px solid #e3c58a;border-radius:14px}
 QFrame#setnav,QFrame#setnav QWidget{background:#212121}
 QFrame#setnav{border-radius:16px}
 QListWidget#setlist::item{padding:6px 8px}

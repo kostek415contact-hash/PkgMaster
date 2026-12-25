@@ -26,10 +26,14 @@ def schedule(on):
         subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
     subprocess.run(["systemctl", "--user", "enable" if on else "disable", "--now", "pkgmaster-check.timer"], check=False)
 
-def check():
-    """Notify when updates wait. Installs nothing."""
+def waiting(run=run):
+    """(system packages, Flatpak programs) with an update."""
     out = run(["dnf", "check-upgrade", "-q"])
-    count = sum(1 for l in out.split("\nObsoleting")[0].splitlines() if len(l.split()) == 3)
-    count += len(run(["flatpak", "remote-ls", "--updates", "--columns=application"]).split())
-    if count and shutil.which("notify-send"):
+    return (sum(1 for l in out.split("\nObsoleting")[0].splitlines() if len(l.split()) == 3),
+            len(run(["flatpak", "remote-ls", "--updates", "--columns=application"]).split()))
+
+def check(always=False):
+    """Notify when updates wait. Installs nothing."""
+    count = sum(waiting())
+    if (count or always) and shutil.which("notify-send"):
         subprocess.run(["notify-send", "-a", "pkgmaster", "-i", "pkgmaster", tr("updates", count)], check=False)

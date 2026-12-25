@@ -2,6 +2,7 @@
 from PyQt6.QtCore import QTimer
 from PyQt6.QtGui import QIcon, QKeySequence, QShortcut
 from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
+from ..core.commands import UPDATE_ALL
 from ..core.services import check
 from ..i18n import tr
 from . import tasks
@@ -45,7 +46,16 @@ def setup(tabs, window, download, operations, busy):
         else:
             QApplication.quit()
 
+    def update_all():
+        show()
+        if not busy():
+            tabs.task(UPDATE_ALL[0], UPDATE_ALL[1], list(UPDATE_ALL[2]))
+
+    now = tasks.Task(lambda: check(always=True))
     menu.addAction(tr("t_open"), show)
+    menu.addAction(tr("check_now"), lambda: now.busy() or now.start())
+    menu.addAction(tr("m_all"), update_all)
+    menu.addSeparator()
     menu.addAction(tr("t_quit"), leave)
     tray.setContextMenu(menu)
     tray.activated.connect(lambda reason: reason == QSystemTrayIcon.ActivationReason.Trigger and show())

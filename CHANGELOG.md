@@ -1,4 +1,9 @@
 # Changelog
+## 0.21.0
+- Operations page rebuilt: rows with state and progress, statistics, log behind a button.
+- Start page, old/new versions and security marks, restart notice, tray update actions.
+- Self-update requires the release digest; GitHub checks that profile programs exist.
+
 ## 0.20.0
 - One authorisation per program run (helper session); optional "ask every time".
 - Profiles: shorter ticked base, game groups, program details, profile install skips missing RPMs.
