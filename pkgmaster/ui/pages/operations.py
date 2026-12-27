@@ -3,11 +3,11 @@ import os, shlex, shutil, time
 from PyQt6.QtCore import QProcess, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QProgressBar, QPushButton,
     QVBoxLayout, QWidget)
-from ...core import history, machine
+from ...core import history, machine, net
 from ...core.scanner import PROTECTED
 from ...core.scanner import run
-from ...core.commands import (FLATPAK_UPDATE, HELPER, blocked, commands, describe, package_done, problem, speed,
-    speed_bytes, steps, summary, transaction)
+from ...core.commands import (FLATPAK_UPDATE, HELPER, blocked, commands, describe, package_done, problem, steps,
+    summary, transaction)
 from ...i18n import tr
 from .. import root, tasks, theme
 from ..banner import RebootBanner
@@ -37,6 +37,7 @@ class OperationsPage(QWidget):
         self.details = QPushButton(tr("log"), checkable=True)
         self.details.toggled.connect(self.show_log)
         self.pending, self.heard = "", 0.0
+        self.meter = None
         self.timer = QTimer(self, interval=300)
         self.timer.timeout.connect(self.tick)
         self.confirm = QPushButton(tr("confirm"), enabled=False, objectName="primary")
@@ -181,6 +182,7 @@ class OperationsPage(QWidget):
     def start(self, command, then):
         self.output, self.began, self.pending = "", time.monotonic(), ""
         self.heard = self.began
+        self.meter = net.Meter(net.received(), self.began)
         self.timer.start()
         self.skip.hide()
         self.confirm.setEnabled(False)
@@ -225,18 +227,37 @@ class OperationsPage(QWidget):
                 state = package_done(row["package"], self.output)
                 if state and state != row["state"]:
                     self.list.change(number, state=state)
-        rate = speed(self.output)
-        passed = int(time.monotonic() - self.began)
-        if rate and text.strip():
-            self.chart.show()
-            self.chart.add(speed_bytes(rate))
-        quiet = int(time.monotonic() - self.heard)
-        self.info.setText(tr("elapsed", passed // 60, passed % 60) + (f" · {rate}" if rate else ""))
-        if counted and 0 < done < total:
-            left = int(passed * (total - done) / done)
-            self.info.setText(self.info.text() + " · " + tr("left", left // 60, left % 60))
+        now = time.monotonic()
+        if now >= self.meter.due:
+            self.meter.add(net.received(), now)
+            if self.meter.rate >= net.ACTIVE or self.chart.values:
+                self.chart.show()
+                self.chart.add(self.meter.rate)
+        self.describe_progress(counted, int(now - self.began), int(now - self.heard))
+
+    def describe_progress(self, counted, passed, quiet):
+        """The line under the title. The network counter moves even while dnf says nothing."""
+        parts = [tr("elapsed", passed // 60, passed % 60)]
+        rate, got, need = self.meter.rate, self.meter.got, net.to_download(self.output)
+        loading = rate >= net.ACTIVE
+        left = None
+        if loading:
+            parts.append(net.size(rate) + "/s")
+            if need and got < need and "Running transaction" not in self.output:
+                parts.append(tr("net_of", net.size(got), net.size(need)))
+                left = int((need - got) / rate)
+                self.bar.setRange(0, 1000)
+                self.bar.setValue(got * 1000 // need)
+                self.percent.setText(f"{got * 100 // need}%")
+            else:
+                parts.append(tr("net_now", net.size(got)))
+        elif counted and 0 < counted[0] < counted[1]:
+            left = int(passed * (counted[1] - counted[0]) / counted[0])
+        if left is not None:
+            parts.append(tr("left", left // 60, left % 60))
         if quiet > 30:
-            self.info.setText(self.info.text() + " · " + tr("quiet", quiet))
+            parts.append(tr("net_wait") if loading else tr("quiet", quiet))
+        self.info.setText(" · ".join(parts))
 
     def end(self, then, code):
         self.timer.stop()

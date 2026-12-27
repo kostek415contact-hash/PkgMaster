@@ -567,3 +567,14 @@ PL.update({
     'refreshed': 'Odświeżam…',
     'copied_ok': 'Skopiowano do schowka.',
 })
+
+EN.update({
+    'net_of': 'downloaded about {} of {}',
+    'net_now': 'about {} from the network',
+    'net_wait': 'a big file is still downloading; its line appears in the log when it is complete',
+})
+PL.update({
+    'net_of': 'pobrano ok. {} z {}',
+    'net_now': 'z sieci ok. {}',
+    'net_wait': 'duży plik nadal się pobiera; w dzienniku pojawi się po ściągnięciu',
+})

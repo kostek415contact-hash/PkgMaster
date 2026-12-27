@@ -23,6 +23,10 @@ GUIDE = (
 )
 
 NEWS = (
+    ("1.0.2", (
+        ("A long download now shows its speed, the amount fetched and a moving chart, also between log lines.",
+         "Przy długim pobieraniu widać prędkość, pobraną ilość i ruchomy wykres, także gdy dziennik milczy."),
+    )),
     ("1.0.1", (
         ("Fixed: in operations with several steps the window stopped showing progress, and a root step could run twice.",
          "Naprawione: w operacjach z kilkoma krokami okno przestawało pokazywać postęp, a krok administratora mógł wykonać się dwa razy."),

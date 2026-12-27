@@ -1,4 +1,9 @@
 # Changelog
+## 1.0.2
+- A long download is visibly alive: current speed, amount downloaded, time left and the chart come from the
+  network counters and move every second, also while dnf prints nothing. The counters include all traffic of
+  the computer, so the amount is approximate.
+
 ## 1.0.1
 - Fixed: a step started right after another root step was sent to the helper twice. The window then held back all
   output of the following step until it ended, and the repeated step ran a second time.
