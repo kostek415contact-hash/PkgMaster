@@ -1,5 +1,5 @@
 Name:           pkgmaster
-Version:        1.0.0
+Version:        1.0.1
 Release:        1
 Summary:        Package manager helper for Fedora KDE
 License:        GPL-3.0-or-later

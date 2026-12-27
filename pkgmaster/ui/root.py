@@ -15,6 +15,7 @@ class Job(QObject):
     def __init__(self, argv):
         super().__init__()
         self.argv, self.token, self.resent = argv, uuid.uuid4().hex, False
+        self.sent = False       # a request must reach the helper only once
 
 def every_time():
     return settings().value("ask_every_time", False, type=bool)
@@ -38,7 +39,8 @@ class Session(QObject):
     def send(self):
         if self.process is None:
             self.open()
-        if self.jobs:
+        if self.jobs and not self.jobs[0].sent:
+            self.jobs[0].sent = True
             line = json.dumps({"token": self.jobs[0].token, "argv": self.jobs[0].argv}) + "\n"
             self.process.write(line.encode())
 
@@ -74,9 +76,8 @@ class Session(QObject):
             stop = self.buffer.find("\n", at + len(end)) if at >= 0 else -1
             if stop < 0:
                 # pass on everything that cannot be the start of the end mark
-                safe = at if at >= 0 else self.buffer.rfind("\n\x1e")
-                if safe < 0:
-                    safe = len(self.buffer) - (1 if self.buffer.endswith("\n") else 0)
+                safe = at if at >= 0 else len(self.buffer) - next(
+                    (n for n in range(len(end) - 1, 0, -1) if self.buffer.endswith(end[:n])), 0)
                 if safe:
                     text, self.buffer = self.buffer[:safe], self.buffer[safe:]
                     job.output.emit(text)
@@ -103,7 +104,7 @@ class Session(QObject):
             return
         job = self.jobs[0]
         if code == 0 and not job.resent:       # it had just timed out when we wrote: ask again
-            job.resent = True
+            job.resent, job.sent = True, False
             self.send()
             return
         failed, self.jobs = self.jobs, []      # no password given, or the helper could not start

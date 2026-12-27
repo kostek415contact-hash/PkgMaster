@@ -1,4 +1,8 @@
 # Changelog
+## 1.0.1
+- Fixed: a step started right after another root step was sent to the helper twice. The window then held back all
+  output of the following step until it ended, and the repeated step ran a second time.
+
 ## 1.0.0
 - Buttons show hover and press, also inside panels and on cards. A message appears when a click has to wait.
 - The whole settings line flips its switch; larger check boxes; hand cursor.

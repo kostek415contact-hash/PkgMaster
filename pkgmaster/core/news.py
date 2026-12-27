@@ -23,6 +23,10 @@ GUIDE = (
 )
 
 NEWS = (
+    ("1.0.1", (
+        ("Fixed: in operations with several steps the window stopped showing progress, and a root step could run twice.",
+         "Naprawione: w operacjach z kilkoma krokami okno przestawało pokazywać postęp, a krok administratora mógł wykonać się dwa razy."),
+    )),
     ("1.0.0", (
         ("Buttons show when the pointer is over them and when pressed. A message says why a click has to wait.",
          "Przyciski pokazują najechanie i wciśnięcie. Komunikat mówi, dlaczego kliknięcie musi poczekać."),
